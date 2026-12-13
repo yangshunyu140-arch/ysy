@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>下载声幕离线版</title><style>*{box-sizing:border-box}body{margin:0;background:#10121d;color:#f4edf7;font:17px/1.65 system-ui,sans-serif}main{margin:12vh auto;max-width:36rem;padding:24px}h1{font-size:2rem}p{color:#d2cada}button,a{font:inherit}button{color:#221a28;font-weight:650;background:#e9c597;border:0;border-radius:9px;padding:10px 18px}a{color:#d6bafb}progress{width:100%;accent-color:#c79cf2}button:disabled{opacity:.7}</style><main><small>声幕 Soundframe</small><h1>下载声幕离线版</h1><p>包含灵感世界的传送地图、九处 3D 声景、七种脚步、录音和弹奏工作台，以及完整乐器试听、场景样片和 AI 提示词工具。解压 ZIP 后，用浏览器打开 soundframe-offline.html。</p><button id="start">下载离线包（67 MB）</button><progress id="progress" hidden></progress><p id="state" role="status"></p><a id="save" hidden download="soundframe-offline.zip">保存 ZIP 到手机</a></main><script>
+const parts=[["soundframe-1-331c87e03742.bin", 8388608], ["soundframe-2-1b1b1636c9ca.bin", 8388608], ["soundframe-3-d8e222931219.bin", 8388608], ["soundframe-4-75066da3bcea.bin", 8388608], ["soundframe-5-183eaf57bf39.bin", 8388608], ["soundframe-6-fff032fa140a.bin", 8388608], ["soundframe-7-cd686802804f.bin", 8388608], ["soundframe-8-2382f47f8921.bin", 8388608], ["soundframe-9-1ab60f4017cc.bin", 356272]];
+const button=document.getElementById('start'),bar=document.getElementById('progress'),msg=document.getElementById('state'),link=document.getElementById('save');
+let url;
+button.onclick=async()=>{
+  if(url){link.click();return;}
+  button.disabled=true;bar.hidden=false;bar.value=0;bar.max=67465136;
+  try{
+    const chunks=[];
+    for(const [name,bytes] of parts){
+      const response=await fetch(name);if(!response.ok)throw Error();
+      const data=await response.blob();if(data.size!==bytes)throw Error();
+      chunks.push(data);bar.value+=bytes;
+      msg.textContent='正在准备离线包 '+Math.round(bar.value/bar.max*100)+'%';
+    }
+    url=URL.createObjectURL(new Blob(chunks,{type:'application/zip'}));link.href=url;
+    link.hidden=false;link.click();msg.textContent='离线包已准备好。如果浏览器没有开始下载，请点下方保存。';
+    button.hidden=true;
+  }catch{msg.textContent='下载中断，请检查连接后重试。';}
+  finally{button.disabled=false;bar.hidden=true;}
+};
+</script></html>
