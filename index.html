@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0a0c14">
+  <meta name="soundframe-app" content="soundframe">
+  <meta name="description" content="打开灵感世界传送地图，探索城市、沙漠、宇宙、奇幻森林等九处 3D 互动声景。浏览全球影视配乐场景、乐器音色、节奏与世界音乐风格。结合试听、配器与混音建议，创建 AI 作曲提示词。">
+  <title>声幕 Soundframe · 全球影视配乐图鉴</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="soundframe-15bdc0197d94.css">
+  <script defer src="soundframe-faff1e2f2e0d.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳至内容</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#home" class="brand" aria-label="声幕 Soundframe 首页">
+        <span class="brand-mark" data-icon="logo"></span>
+        <span><strong>声幕</strong><small>SOUNDFRAME</small></span>
+      </a>
+      <nav class="main-nav" aria-label="资料分类">
+        <a href="#scenes" data-nav="scenes"><span data-icon="compass"></span><span>场景<span class="nav-qualifier">灵感</span></span></a>
+        <a href="#sound-world" data-nav="sound-world"><span data-icon="headphones"></span><span>灵感世界</span></a>
+        <a href="#inspiration" data-nav="inspiration"><span data-icon="piano"></span><span>灵感爆发</span></a>
+        <a href="#instruments" data-nav="instruments"><span data-icon="music"></span><span><span class="nav-qualifier">全球</span>乐器</span></a>
+        <a href="#rhythms" data-nav="rhythms"><span data-icon="activity"></span><span>节奏<span class="nav-qualifier">拍号</span></span></a>
+        <a href="#styles" data-nav="styles"><span data-icon="layers"></span><span>风格<span class="nav-qualifier">流派</span></span></a>
+      </nav>
+      <div class="header-actions">
+        <button type="button" class="icon-button search-button" data-search aria-label="搜索参考" title="搜索参考"><span data-icon="search"></span></button>
+        <button type="button" class="icon-button favorite-button" data-saved aria-label="我的收藏" title="我的收藏"><span data-icon="heart"></span></button>
+        <button type="button" class="icon-button offline-button" data-offline aria-label="手机与离线" title="手机与离线"><span data-icon="download"></span></button>
+        <a class="button outline workshop-link" href="#workshop"><span data-icon="sparkles"></span><span>AI 提示词</span></a>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="site-main" tabindex="-1"></main>
+  <aside class="player" aria-label="参考音频播放器">
+    <div class="player-inner">
+      <div class="player-track">
+        <div class="player-cover"></div>
+        <div class="player-title"><strong></strong><small></small></div>
+      </div>
+      <div class="player-center">
+        <div class="transport">
+          <button type="button" class="icon-button transport-skip" data-player="prev" aria-label="上一段试听"><span data-icon="skipBack"></span></button>
+          <button type="button" class="player-play" data-player="play" aria-label="播放试听"><span data-icon="play"></span></button>
+          <button type="button" class="icon-button transport-skip" data-player="next" aria-label="下一段试听"><span data-icon="skipNext"></span></button>
+        </div>
+        <div class="progress"><small class="elapsed">0:00</small><div class="wave" aria-hidden="true"></div><small class="total">—</small></div>
+      </div>
+      <div class="player-tools">
+        <button type="button" class="icon-button" data-player="volume" aria-label="静音" aria-pressed="false"><span data-icon="volume"></span></button>
+        <button type="button" class="icon-button player-favorite" data-player="favorite" aria-label="收藏当前参考" aria-pressed="false"><span data-icon="heart"></span></button>
+        <span class="player-divider"></span>
+        <span class="player-label"><span class="status-dot"></span>参考试听</span>
+      </div>
+    </div>
+  </aside>
+  <dialog class="dialog" id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><p class="noscript">请启用 JavaScript 以浏览声幕参考库和使用试听。</p></noscript>
+</body>
+</html>
