@@ -7580,7 +7580,7 @@ function paintOfflineState() {
 
 function openOfflineDialog() {
   dialogView = "offline";
-  const scope = `保存后可离线收听 ${instruments.length} 件乐器的音色与演奏片段、${scenes.length} 个场景的原创配乐，也可在九个 3D 地点走动、换鞋、传送、录下环境与脚步，再到灵感爆发弹奏、叠加音轨和制作配乐。`;
+  const scope = `保存后可离线收听 ${instruments.length} 件乐器的音色与演奏片段、${scenes.length} 个场景的原创配乐，还包含 30 款单人音乐游戏，联机房间需联网。可在九个 3D 地点走动、换鞋、传送、录下环境与脚步，再到灵感爆发弹奏、叠加音轨和制作配乐。`;
   if (soundframeStandalone) {
     openDialog("声幕离线版", `<div class="offline-panel"><p>${scope}</p></div>`);
     return;
@@ -7774,6 +7774,7 @@ const scoreMedia = (() => {
 
   return {
     play, stop, position, seek,
+    timbreGain: id => 10 ** ((boost[id] || 0) / 20),
     pause: () => current?.media.pause(),
     resume: () => current?.media.play(),
     setMuted: (value) => {
@@ -7989,6 +7990,11 @@ function renderHome() {
     </div>
     <a href="${regionLink(["china"])}" class="world-hero-credit">${icon("music")}中国传统乐器${icon("arrowRight")}</a>
   </section>
+  <nav class="arc-home" aria-label="游戏入口">
+    <img src="${soundframeAsset("assets/echoes.webp")}" alt="">
+    <a href="#arcade">${icon("gamepad")}<span><strong>音乐游乐场</strong><small>30 款小游戏 · 听辨、节奏、配乐</small></span></a>
+    <a href="#echoes">${icon("radio")}<span><strong>万象回响</strong><small>在线合奏 · 1–8 人</small></span></a>
+  </nav>
   <nav class="world-stats" aria-label="参考库分类">${stats.map(([symbol, number, label, href]) => `<a class="world-stat" href="${href}">
     <i>${icon(symbol)}</i><span><strong>${number}</strong><small>${label}</small></span>${icon("arrowRight")}
   </a>`).join("")}</nav>
@@ -8284,6 +8290,9 @@ window.InspirationAudio = (() => {
       layers: [["softPulse", .79], ["sawtooth", .34, 1, -4]],
       envelope: [.016, .27, .67, .2], filter: [6100, 2600], level: .54
     },
+    drums: {
+      label: "节奏鼓", group: "打击", description: "从 C 开始，每三个半音循环底鼓、军鼓与踩镲。"
+    },
     pad: {
       label: "氛围铺底", group: "电子", description: "慢起的宽和声，尾音自然散开。",
       layers: [["softPulse", .53, 1, -9], ["softPulse", .54, 1, 9], ["sine", .19, .5]],
@@ -8409,12 +8418,45 @@ window.InspirationAudio = (() => {
     nodes.push(noise);
   }
 
+  function percussion(which, onset, velocity, output) {
+    const gain = context.createGain();
+    const length = [.32,.16,.075][which];
+    let source;
+    if (which === 0) {
+      source = context.createOscillator();
+      source.frequency.setValueAtTime(165,onset);
+      source.frequency.exponentialRampToValueAtTime(42,onset+.12);
+      source.connect(gain);
+    } else {
+      source = context.createBufferSource();
+      source.buffer = airNoise();
+      const filter = context.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = which === 1 ? 940 : 6900;
+      source.connect(filter).connect(gain);
+    }
+    gain.gain.setValueAtTime(velocity * [.68,.32,.43][which], onset);
+    gain.gain.exponentialRampToValueAtTime(.001, onset + length);
+    gain.connect(output);
+    source.start(onset);
+    source.stop(onset + length);
+    let ended = false;
+    source.onended = () => { ended = true; source.disconnect(); gain.disconnect(); };
+    return {
+      release() {},
+      stop(when) {
+        if (!ended) source.stop(Math.min(onset+length, timeOrNow(when)));
+      }
+    };
+  }
+
   function attack(note, preset, options = {}) {
     prepare();
     if (!Number.isFinite(note)) return silentVoice;
     const profile = Object.hasOwn(profiles, preset) ? profiles[preset] : profiles.piano;
     const onset = timeOrNow(options.when);
     const strength = limit(Number.isFinite(options.velocity) ? options.velocity : .75, .035, 1);
+    if (preset === "drums") return percussion(Math.round(Math.abs(note))%3, onset, strength, options.channel?.input || sum);
     const pitch = 440 * 2 ** ((limit(note, 0, 127) - 69) / 12);
     if (pitch > context.sampleRate * .45) return silentVoice;
     const [rise, decay, sustain, tail] = profile.envelope;
@@ -9654,6 +9696,16 @@ window.InspirationStudio = (() => {
 
   return {
     render,
+    addArcade(tracks, title) {
+      if (saving || importing || isBusy()) return "工作台忙，请稍后再试。";
+      if (draft.tracks.length+tracks.length>trackLimit) return "工作台已满，请先保存工程并腾出轨道。";
+      if (!duration() && !dirty) draft.name=title;
+      for (const track of tracks) addTrack(newTrack("notes",track));
+      position=0;
+      selectedPreset=tracks.at(-1)?.preset || selectedPreset;
+      setStatus("已加入「"+title+"」。可试听、换乐器或继续录制。");
+      return "";
+    },
     addSoundscape(file, length) {
       if (saving || importing || isBusy()) return "请等当前操作结束后再添加录音。";
       if (draft.tracks.filter(track => track.type === "file").length >= fileLimit) return "工作台已有三段音频，请先移除一段或下载录音。";
@@ -15957,8 +16009,1043 @@ window.SoundWorld = (() => {
 
 ;
 "use strict";
+// Browser publishable key only. Service keys stay inside the Edge runtime.
+window.SoundEnsemble = (() => {
+  const endpoint="https://scvzranonpfkpmxwwzie.supabase.co/functions/v1/ensemble";
+  const publicKey="sb_publishable_4OSUi2RxiEsOWs1w5i3MPg_e4yfWMci";
+  function identity(){
+    return Array.from(crypto.getRandomValues(new Uint8Array(24)), v=>v.toString(16).padStart(2,"0")).join("");
+  }
+  async function call(message,signal) {
+    const reply=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json",apikey:publicKey},body:JSON.stringify(message),signal,keepalive:message.action==="leave"});
+    const data=await reply.json();
+    if(!reply.ok || data.error) throw Error(data.error||"network");
+    return data;
+  }
+  return {identity,call};
+})();
+
+;
+"use strict";
+window.SoundArcade=(()=>{
+  const groups=["绝对听觉","节奏宇宙","电影配乐","自由创作","解谜冒险","挑战竞技"];
+  const stats=["音感","节奏","配器","创作","空间听觉","记忆"];
+  const glyph=["headphones","activity","film","piano","compass","medal"];
+  const order=[6,1,11,21,16,4,19,9,22,5,30,14,12,3,28,18,8,7,25,24,2,17,15,20,23,13,27,26,29,10];
+  const games=[
+    ["盲听乐器","听图鉴里的音色，辨认乐器。","region-europe","从选项里找出正在演奏的乐器。每题可重复试听。"],
+    ["绝对音感","不看提示，在琴键上找出原音。","ballroom","听单音，在一组琴键里选出同音。可以先听参考中央 C。"],
+    ["谁跑调了","找到弦乐和声里偏高的声部。","ritual","先听标准和弦，再听偏音版本。对比每一声部，揪出跑调的那一个。"],
+    ["声音侦探","戴上耳机，用耳朵定位远近。","sound-street","根据音量、左右声道和高频衰减判断方位。建议戴耳机，两边音量保持一致。"],
+    ["消失的声部","对比两次合奏，听出谁离开了。","clockwork","先听完整乐句，再听去掉一个声部的版本。缺少哪件乐器？"],
+    ["星轨律动","越过星云，在光环重合时触击。","sound-orbit","跟随原创配乐，在光环抵达判定线时触击同色轨道。电脑用 D、F、J、K。"],
+    ["鼓王争霸","用底鼓、军鼓和踩镲打出节奏。","foundry","看下落的鼓点，在对应鼓面上敲击。留意重拍后的切分。"],
+    ["心跳同步","当引导消失，你能稳住拍子吗？","intimate","跟着前八拍轻点屏幕。节拍隐去后，保持同样的速度继续敲击。"],
+    ["琴键风暴","弹奏下落音符，按稳长音。","science","在音符落到琴键时按下，遇到拖尾请保持到尾部过线。支持多指。"],
+    ["节拍忍者","对准节拍，沿箭头斩开光刃。","action","当箭头抵达判定线，向对应方向快速划过场地，或使用方向键。"],
+    ["导演请配乐","为雨夜站台的最后一班车谱曲。","lastletter","挑选配器与节奏，制作一段短片配乐，再看声画合成。根据镜头任务计分。"],
+    ["一画多情","用不同情绪重写同一段夜景。","noircity","同一条归途，试做两种不同解读。尝试换和声、速度和乐器来改变情绪。"],
+    ["高潮制造者","预判镜头，在转折时引爆乐团。","stormrescue","留意倒数和远处闪光，在镜头切换瞬间按下齐奏。越靠近切点，得分越高。"],
+    ["拟音大师","把脚步、推门和杯声放回画面。","sound-cafe","观察即将发生的动作，让音效在对应的时间响起。越贴近画面动作，得分越高。"],
+    ["救救这段配乐","听出混音问题，动手调回平衡。","verdict","先听目标乐句，调节当前乐句的声部音量、节奏和音准，尽量还原目标。"],
+    ["旋律接龙","接住开头，写下自己的后半句。","morningmarket","先听引子，在剩下的格子里接写旋律。让结尾回到稳定的音。"],
+    ["音乐炼金术","融合乐器和自然声，收藏新配方。","sound-magic","选择两种乐器和一层声景。试着调出指定意境，保存自己喜欢的配方。"],
+    ["和弦魔方","调整四个和弦，拼合目标进行。","vaultglass","听目标和声，点击四个和弦块循环更换和弦，再播放对比。"],
+    ["万物皆乐器","用杯子、雨水和木板编排节拍。","sound-river","在鼓机网格点亮节拍，组合四种生活采样。可把完整循环录成音轨。"],
+    ["四小节挑战","限定音阶，创作四小节动机。","sound-bamboo","在四个小节分配旋律，试着让第一、三小节互相呼应。每格一拍。"],
+    ["回声密室","捕捉回音的顺序，打开三道锁。","mystery","观察机关亮起的次序并听音。按相同顺序敲回，三把锁全部开启即可离开。"],
+    ["失落的乐谱","试听碎片，重新排列旋律。","period","听完整乐句，再试听碎片。按原顺序选取它们，可以撤回重排。"],
+    ["黑暗迷宫","根据回声穿过看不见的走廊。","deepwater","戴耳机找出口。向左或向右的声音对应岔路，正中声音表示直行。"],
+    ["音符守护者","击中来袭的音符，守住结界。","wonder","在敌人接近防线时按对应音符。连续击中恢复护盾，漏掉或乱按会受损。"],
+    ["音乐考古学家","循着历史线索修复古老乐器。","sound-desert","根据材质、文化与声音锁定器物。每答对一道题，就修复一件乐器。"],
+    ["世界乐器挑战","听一段独奏，辨认它来自哪里。","region-africa","结合乐器名称和音色，判断图鉴收录的文化区域。"],
+    ["音乐记忆大师","复奏一段越来越长的旋律。","memory","每轮在上一段旋律末尾增加一个音。记住听到的顺序，准确弹回来。"],
+    ["BPM 猎人","跟拍取样，估算每分钟节拍数。","relay","听稳定的节奏并跟拍至少五次，用相邻点击间隔估算速度。"],
+    ["编曲极限挑战","在有限预算里为镜头组建乐团。","region-china","在预算内挑选符合任务的声部。试听每件乐器，再听整支乐团。"],
+    ["一分钟制作人","三个关键词，六十秒，完成一曲。","sound-ice","抽取场景、音色和曲速任务，倒计时内完成旋律。时间到会保留现有作品。"]
+  ].map(([name,sub,art,help],i)=>({id:i+1,name,sub,art,help,group:Math.floor(i/5)}));
+  const titles=["声音探索者","节奏学徒","旋律创作者","乐器演奏家","编曲师","音乐制作人","影视配乐师","交响指挥家","世界音乐大师","声音艺术家","万象乐神"];
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const shuffle=a=>{let b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
+  const clamp=(n,min=0,max=100)=>Math.max(min,Math.min(max,n));
+  const art=k=>soundframeAsset("assets/"+k+".webp");
+  const path=k=>k.includes("/")?k:"media/world/"+k+".mp3";
+  const handlers={},register=(ids,fn)=>ids.forEach(id=>handlers[id]=fn);
+  const key="soundframe.arcade.v1";
+  function load(){
+    let data;
+    try{data=JSON.parse(localStorage.getItem(key))}catch{}
+    return {xp:0,best:{},plays:{},day:"",fav:[],skill:[0,0,0,0,0,0],loops:[],difficulty:0,unlocked:0,...data};
+  }
+  let profile=load(),session,tab=-1,root;
+  function save(){try{localStorage.setItem(key,JSON.stringify(profile))}catch{notify("未能保存到本机，请检查浏览器存储空间。")}}
+  const day=()=>new Date(Date.now()+28800000).toISOString().slice(0,10);
+  const daily=()=>1+Math.floor((Date.now()+28800000)/86400000)%30;
+  const level=()=>Math.min(100,1+Math.floor(profile.xp/120));
+  const title=()=>titles[Math.floor(level()/10)];
+  const rating=n=>n>=90?3:n>=70?2:n>=40?1:0;
+  const chip=(n)=>`<span class="arc-rating" aria-label="${rating(n)} 星">${"★".repeat(rating(n))}<i>${"★".repeat(3-rating(n))}</i></span>`;
+  const action=(label,k,primary=false,extra="")=>`<button type="button" class="ag-btn${primary?" ag-primary":""}" data-act="${k}" ${extra}>${label}</button>`;
+  const voiceLabel=k=>k==="drums"?"节奏鼓":InspirationAudio.presets[k]?.label||k;
+  const scale=[60,62,64,65,67,69,71,72];
+  const noteNames=["C","D","E","F","G","A","B","C⁺"];
+  const url=id=>"#arcade?game="+id;
+  const buffers=new Map();
+  function createSession(game){
+    const ctl=new AbortController(),timers=new Set(),sources=new Set(),frames=new Set(),clean=[];
+    const alive=()=>!ctl.signal.aborted;
+    const el=s=>root.querySelector(s);
+    const on=(node,event,fn,opt={})=>node.addEventListener(event,fn,{...opt,signal:ctl.signal});
+    const after=(ms,f)=>{let id=setTimeout(()=>{timers.delete(id);if(alive())f()},Math.max(0,ms));timers.add(id);return id};
+    const frame=f=>{const id=requestAnimationFrame(t=>{frames.delete(id);if(alive())f(t)});frames.add(id)};
+    let ctx,channel,chain=0,done=false;
+    const audio=async()=>{
+      if(!alive())return;
+      ctx=await InspirationAudio.start();
+      if(!alive())return;
+      if(!channel)channel=InspirationAudio.channel(.88);
+      return ctx;
+    };
+    function stop(){
+      chain++;
+      for(const s of sources)try{s.stop()}catch{}
+      sources.clear();
+    }
+    function cancel(){
+      if(!alive())return;
+      ctl.abort();stop();timers.forEach(clearTimeout);frames.forEach(cancelAnimationFrame);
+      clean.forEach(f=>f());channel?.dispose();
+    }
+    function tone(note,t=0,len=.36,preset="piano",velocity=.74){
+      if(!ctx||!alive())return;
+      const start=ctx.currentTime+Math.max(t,0);
+
+      const v=InspirationAudio.attack(note,preset,{velocity,when:start,channel});
+      v.release(start+len);sources.add(v);after((len+t+3)*1000,()=>sources.delete(v));return v;
+    }
+    function drum(which,t=0,vol=.8){
+      return tone(60+which,t,.36,"drums",vol);
+    }
+    async function buffer(name){
+      const p=path(name);
+      if(!buffers.has(p)){
+        if(buffers.size>=16)buffers.delete(buffers.keys().next().value);
+        const task=fetch(soundframeAsset(p)).then(r=>{if(!r.ok)throw Error("声音载入失败");return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b));
+        buffers.set(p,task);task.catch(()=>buffers.delete(p));
+      }
+      return await buffers.get(p);
+    }
+    function clip(b,t=0,len=10,vol=.85,pan=0,cut=0,rate=1){
+      if(!alive()||!b||!ctx)return;
+      const s=ctx.createBufferSource(),g=ctx.createGain(),start=ctx.currentTime+Math.max(0,t);
+      s.buffer=b;s.playbackRate.value=rate;len=Math.min(len,b.duration/rate);
+      if(cut){const f=ctx.createBiquadFilter();f.frequency.value=cut;s.connect(f).connect(g)}else s.connect(g);
+      if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;g.connect(p).connect(channel.input)}else g.connect(channel.input);
+      g.gain.setValueAtTime(vol,start);g.gain.setValueAtTime(vol,start+Math.max(0,len-.06));g.gain.linearRampToValueAtTime(0,start+len);
+      s.start(start);s.stop(start+len);sources.add(s);s.onended=()=>{sources.delete(s);g.disconnect()};return s;
+    }
+    async function sample(name,...args){const k=chain;try{const b=await buffer(name);if(alive()&&k===chain)return clip(b,...args)}catch{if(alive())notify("音频暂未载入，请检查网络后重听。")}}
+    function playNotes(notes,preset="piano",speed=.46){
+      notes.forEach((n,i)=>{if(n!=null)tone(n,i*speed,speed*.82,preset)});
+    }
+    const scene=body=>{if(alive())el(".ag-area").innerHTML=body};
+    const catchError=e=>{console.warn("Arcade",e);if(alive())notify("当前操作没有完成，请重试或检查浏览器声音权限。")};
+    const run=fn=>Promise.resolve().then(fn).catch(catchError);
+    const actions={};
+    on(root,"click",e=>{
+      const b=e.target.closest("[data-act]");
+      if(b&&actions[b.dataset.act]&&!b.disabled)run(()=>actions[b.dataset.act](b,e));
+    });
+    const bindKeys=(map,callback,release)=>{
+      for(const event of ["keydown","keyup"])on(window,event,e=>{
+        if(e.target.closest?.("input,textarea,select")||e.altKey||e.ctrlKey||e.metaKey||document.querySelector("dialog[open]"))return;
+        const i=map.indexOf(e.code);if(i<0||e.repeat)return;
+        e.preventDefault();if(event==="keydown")callback(i,e);else release?.(i,e);
+      });
+    };
+    const progress=(v,total,label)=>{let p=el(".ag-progress");if(p){p.firstElementChild.style.width=clamp(v/total*100)+"%";p.lastElementChild.textContent=label||v+" / "+total}};
+    const sc={game,el,ctx:()=>ctx,channel:()=>channel,audio,on,after,frame,alive,stop,cancel,tone,drum,clip,sample,buffer,playNotes,bindKeys,progress,scene,actions,run,cleanup:f=>clean.push(f),difficulty:profile.difficulty,finish:(...args)=>{if(!done&&alive()){done=true;finish(game,...args)}}};
+    return sc;
+  }
+  function leave(){session?.cancel();session=null}
+  function card(g){
+    const score=profile.best[g.id],fav=profile.fav.includes(g.id);
+    return `<article class="ag-card"><a href="${url(g.id)}"><div class="ag-cover" style="--accent:var(--ac${g.group})">
+        <img alt="" loading="lazy" src="${art(g.art)}"><span>${icon(glyph[g.group])}${groups[g.group]}</span>
+        <i>${icon("play")}</i></div>
+        <div class="ag-info"><div><strong>${g.name}</strong>${score!=null?chip(score):""}</div>
+        <p>${g.sub}</p></div></a>
+        <button class="ag-fav" data-collect="${g.id}" aria-pressed="${fav}" aria-label="收藏${g.name}">${icon("heart")}</button></article>`;
+  }
+  function home(){
+    const hot=games[daily()-1];
+    root.innerHTML=`<header class="ag-title"><h1>音乐游乐场</h1>
+      <a class="ag-btn ag-badge" href="#arcade?profile=1">${icon("medal")}<b>Lv.${level()}</b> <span>${title()}</span> 我的战绩</a></header>
+      <section class="ag-hero" style="--hero:url('${art("echoes")}')"><div>
+       <span class="ag-kicker">${icon("radio")} 在线合奏　·　1–8 人</span>
+       <h2>万象回响</h2><p>带上自己的乐器，与朋友合奏一首曲子，<br>让十二座沉寂的城邦重获声音。</p>
+       <a class="ag-btn ag-bright" href="#echoes">${icon("gamepad")}进入音乐世界</a>
+      </div></section>
+      <nav class="ag-daily"><a href="${url(hot.id)}">${icon("sparkles")}<b>每日挑战</b><span>${hot.name}</span><em>${profile.day===day()?"已完成":"首胜 +50 XP"}</em></a>
+      ${action(icon("replay")+"随机玩","random")}</nav>
+      <div class="ag-bar">${["全部 30",...groups,"我的收藏"].map((v,i)=>`<button data-tab="${i-1}">${v}</button>`).join("")}</div>
+      <section class="ag-grid"></section>`;
+    const grid=()=>{const items=order.map(id=>games[id-1]).filter(g=>tab===-1||tab===g.group||tab===6&&profile.fav.includes(g.id));
+      root.querySelector(".ag-grid").innerHTML=items.map(card).join("")||'<p>点击游戏封面上的爱心，收藏喜欢的游戏。</p>';
+      root.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.tab===tab));
+    };
+    grid();root.onclick=e=>{
+      const b=e.target.closest("button");if(!b)return;
+      if(b.dataset.act==="random")location.hash=url(pick(games).id);
+      if(b.dataset.tab!=null){tab=+b.dataset.tab;grid()}
+      if(b.dataset.collect){
+        const n=+b.dataset.collect;
+        profile.fav=profile.fav.includes(n)?profile.fav.filter(v=>v!==n):[...profile.fav,n];save();
+        b.setAttribute("aria-pressed",String(profile.fav.includes(n)));if(tab===6)grid();
+      }
+    };
+  }
+  function profilePage(){
+    const best=Object.entries(profile.best).sort((a,b)=>b[1]-a[1]);
+    const xy=(i,v)=>[150+Math.sin(i*Math.PI/3)*v,140-Math.cos(i*Math.PI/3)*v];
+    const hex=x=>stats.map((_,i)=>xy(i,typeof x==="number"?x:x[i]*.92).join(",")).join(" ");
+    const medals=[["初次演出",best.length>=1],["六项全能",profile.skill.every(Boolean)],["满分乐手",best.some(x=>x[1]===100)],["乐游全图",best.length>=30],["寻声者",profile.unlocked>=1],["万象共鸣",profile.unlocked>=12]];
+    root.innerHTML=`<header class="ag-title"><h1>我的战绩</h1><a class="ag-btn" href="#arcade">游戏大厅</a></header>
+      <section class="ag-panel ag-profile"><svg viewBox="0 0 300 280" role="img" aria-label="六项能力图">${[23,46,69,92].map(x=>`<polygon points="${hex(x)}" fill="none" stroke="#474360"/>`).join("")}
+      <polygon points="${hex(profile.skill)}" fill="#a889ff44" stroke="#beafff" stroke-width="2"/>
+      ${stats.map((x,i)=>`<text x="${xy(i,121)[0]}" y="${xy(i,121)[1]+3}" text-anchor="middle" fill="#eee" font-size="13">${x} ${profile.skill[i]}</text>`).join("")}</svg>
+      <div><span class="ag-kicker">LV. ${level()}　·　${profile.xp} XP</span><h2>${title()}</h2><p>已玩 ${best.length} / 30　·　★ ${best.reduce((sum,item)=>sum+rating(item[1]),0)} / 90</p>
+        <p>各项取相关游戏最高分，记录保存在本机浏览器。</p><div class="ag-awards">${medals.map(([n,ok])=>`<span class="${ok?"won":""}">${icon("medal")}${n}</span>`).join("")}</div>
+      </div></section><h2 class="ag-section">个人纪录</h2>
+      <section class="ag-grid">${best.map(([n])=>card(games[n-1])).join("")||'<a class="ag-btn" href="#arcade">开始第一次挑战</a>'}</section>`;
+    root.onclick=e=>{const el=e.target.closest("[data-collect]");if(!el)return;const n=+el.dataset.collect;
+      profile.fav=profile.fav.includes(n)?profile.fav.filter(x=>x!==n):[...profile.fav,n];save();el.setAttribute("aria-pressed",String(profile.fav.includes(n)))};
+  }
+  function shell(game){
+    leave();root.onclick=null;
+    root.innerHTML=`<header class="ag-title"><a class="ag-btn" href="#arcade">${icon("gamepad")}大厅</a><h1>${game.name}</h1>${action(icon("replay")+"重开","reset")}</header>
+    <div class="ag-progress"><i></i><span>最高分 ${profile.best[game.id]??"—"}</span></div><div class="ag-area"></div>`;
+    session=createSession(game);
+    session.actions.reset=()=>intro(game);return session;
+  }
+  function intro(game){
+    const s=shell(game);
+    s.scene(`<section class="ag-intro" style="--hero:url('${art(game.art)}')">
+      <div><span class="ag-kicker">${icon(glyph[game.group])}${groups[game.group]}</span><h2>${game.name}</h2>
+      <p>${game.help}</p><div class="ag-choices">${["入门","进阶","大师"].map((v,i)=>action(v,"difficulty",false,`data-levelnum="${i}" aria-pressed="${i===profile.difficulty}"`)).join("")}</div>
+      ${action(icon("play")+"开始游戏","begin",true)}</div></section>`);
+    s.actions.difficulty=b=>{profile.difficulty=+b.dataset.levelnum;save();s.el(".ag-choices").querySelectorAll("button").forEach(k=>k.setAttribute("aria-pressed",String(k===b)))};
+    s.actions.begin=async b=>{
+      b.disabled=true;const run=shell(game);
+      run.scene('<p class="ag-status">正在准备声音…</p>');
+      try{if(await run.audio())await handlers[game.id](run)}
+      catch(e){if(run.alive()){console.warn(e);run.scene('<section class="ag-panel"><p>声音没有载入。检查网络或浏览器声音权限，再点上方重开。</p></section>')}}
+    };
+  }
+  function finish(g,value,message,extra="",setup){
+    const n=Math.round(clamp(value)),prior=profile.best[g.id]??-1;
+    const dayWin=daily()===g.id&&profile.day!==day()&&n>=60;
+    const xp=Math.ceil(n*(.3+profile.difficulty*.1))+(dayWin?50:0);
+    if(dayWin)profile.day=day();
+    profile.xp+=xp;profile.best[g.id]=Math.max(prior,n);
+    profile.plays[g.id]=(profile.plays[g.id]||0)+1;
+    const i=[0,0,0,4,2,1,1,1,1,1,2,2,1,4,2,3,3,0,1,3,5,5,4,1,5,4,5,1,2,3][g.id-1];
+    profile.skill[i]=Math.max(profile.skill[i],n);save();
+    const s=shell(g);s.progress(1,1,"+"+xp+" XP"+(dayWin?" · 每日达成":""));
+    s.scene(`<section class="ag-panel ag-result" style="--hero:url('${art(g.art)}')"><span class="ag-kicker">${n>prior?"个人新纪录":"挑战完成"}</span>
+      <h2>${n}<small> / 100</small></h2>${chip(n)}<p>${message}</p>${extra}
+      <div class="ag-line">${action(icon("replay")+"再玩一次","again",true)}<a class="ag-btn" href="${url(g.id%30+1)}">下一款</a><a class="ag-btn" href="#arcade?profile=1">我的战绩</a></div></section>`);
+    s.actions.again=()=>intro(g);setup?.(s);
+    if(n>=60)s.run(async()=>{if(await s.audio())s.playNotes([72,76,79,84],"bells",.12)});
+  }
+  function render(main,params,online){
+    leave();main.innerHTML='<section class="arcade"></section>';root=main.firstElementChild;profile=load();
+    const game=games[Number(params.get("game"))-1];
+    if(online){session=createSession({});handlers.online(session,params,root)}
+    else if(game)intro(game);else if(params.has("profile"))profilePage();else home();
+  }
+  function toStudio(tracks,title){
+    tracks=tracks.filter(x=>x.notes.length);
+    if(!tracks.length)return notify("请先写下几个音符。");
+    const msg=InspirationStudio.addArcade(tracks,title);
+    if(msg)notify(msg);else location.hash="#inspiration";
+  }
+  return {render,register,leave,interrupt:()=>session?.stop(),scale,noteNames,pick,shuffle,action,art,clamp,voiceLabel,toStudio,
+    user:()=>profile,save,games,stats};
+})();
+
+;
+"use strict";
+(()=>{
+const {register,action,art,pick,shuffle,scale,noteNames,voiceLabel,clamp}=SoundArcade;
+const row=items=>`<div class="ag-line">${items.join("")}</div>`;
+const panel=(s,body)=>s.scene(`<section class="ag-panel ag-ear" style="--hero:url('${art(s.game.art)}')">${body}</section>`);
+const waves=()=>`<div class="ag-wave" aria-hidden="true">${Array.from({length:36},(_,i)=>`<i style="height:${12+Math.pow(Math.sin(i*2.3)*Math.sin(i*.086),2)*88}%;animation-delay:-${i*43}ms"></i>`).join("")}</div>`;
+const relics={
+  erhu:"两根弦，琴弓夹在弦间，琴筒一端蒙皮。",guqin:"七弦、十三徽，散音、按音与泛音都有独特韵味。",guzheng:"长形共鸣箱上立着一排可移动的筝码。",pipa:"梨形的共鸣箱，竖抱，右手擅长轮指。",sheng:"多根笙管围成一簇，吹吸皆能发声。",dizi:"竹制横吹，膜孔上贴着薄膜。",xiao:"竖吹的竹管，音色柔和，常与七弦琴合奏。",suona:"锥形管身，双簧哨片和喇叭形的碗口。",bianzhong:"青铜铸造，大小不一，排列悬挂，靠敲击发声。",yangqin:"梯形共鸣箱，演奏时双手持竹击弦。",ocarina:"陶制或瓷制的腔体，形似一只小鹅。"
+};
+register([1,2,3,4,5,23,25,26],s=>{
+  const id=s.game.id,d=s.difficulty,total=5+d,A=s.actions;
+  const pool=shuffle(instruments.filter(n=>timbreEntries[n.id]?.file&&(id!==25||relics[n.id])));
+  const regions=[...new Set(instruments.map(n=>n.region).filter(x=>regionName(x)))];
+  let round=0,hits=0,allow=false,answer,chosen,options,explain,listen,heading,reveal,miss=0,serial=0;
+  function make(){
+    let extra="",n=3+d;
+    serial++;allow=true;chosen=null;reveal="";
+    if([1,25,26].includes(id)){
+      const entry=pool[round%pool.length],t=timbreEntries[entry.id];
+      heading=id===25?relics[entry.id]:id===26?`「${entry.title}」属于哪个文化区域？`:"刚才听到的是哪件乐器？";
+      answer=id===26?regionName(entry.region):entry.title;
+      const distract=id===26?regions.map(regionName):pool.map(x=>x.title);
+      options=shuffle([answer,...shuffle([...new Set(distract)].filter(x=>x!==answer)).slice(0,n-1)]);
+      explain=`${t.kind==="study"?"音色示范":"音色实录"} · ${entry.title} · ${entry.country||regionName(entry.region)}<br>${t.note||entry.tags.join(" · ")}`;
+      reveal=`<button class="ag-btn" data-detail data-kind="instrument" data-id="${entry.id}">查阅图鉴与出处</button>`;
+      listen=()=>s.sample(t.file,0,30,.85*scoreMedia.timbreGain(entry.id));
+    }else if(id===2){
+      options=d===2?"C C♯ D D♯ E F F♯ G G♯ A A♯ B".split(" "):noteNames.slice(0,d===0?5:8);
+      answer=pick(options);const note=d===2?60+options.indexOf(answer):scale[options.indexOf(answer)];
+      heading="原音是哪一个音？";explain="中央 C 是 C4。试试从参考音哼到原音。";
+      listen=()=>s.tone(note,.04,1);
+      extra=action("参考 C4","ref");A.ref=()=>{s.stop();s.tone(60,0,1)};
+    }else if(id===3){
+      const chord=[48,55,64].map(x=>x+round),off=pick([0,1,2]),drift=[.52,.32,.17][d];
+      options=["低声部","中声部","高声部"];answer=options[off];heading="哪个声部偏高了？";
+      const play=(i,t)=>{s.tone(chord[i],t,.95,"strings",.51);s.tone(chord[i]+(i===off?drift:0),t+1.32,.95,"strings",.51)};
+      listen=()=>chord.forEach((_,i)=>play(i,0));
+      explain=`第二次的${answer}升高了 ${Math.round(drift*100)} 音分。`;
+      extra=options.map((x,i)=>action("单听"+x[0],"solo",false,`data-i="${i}"`)).join("");
+      A.solo=b=>{s.stop();play(+b.dataset.i,0)};
+    }else if(id===4||id===23){
+      const maze=id===23,far=!maze&&Math.random()>.5,dir=pick(maze||d?[-1,0,1]:[-1,1]);
+      const names=maze?["↖ 左转","↑ 直行","↗ 右转"]:["左","正前","右"];
+      options=maze?names:names.filter((_,i)=>d||i!==1).flatMap(x=>[x+" · 近",x+" · 远"]);
+      answer=names[dir+1]+(maze?"":far?" · 远":" · 近");heading=maze?`第 ${round+1} 个岔路　${"♥".repeat(3-miss)}`:"声音从哪里传来？";
+      const source=pick(maze?["bell","crystal","knock"]:["bicycle","glass","bird","knock"]);
+      listen=()=>s.sample(source,0,2.1,far?.27:.96,dir*[1,.8,.54][d],far?1200:0);
+      explain=maze?"跟着回声穿过走廊，走错三次就要返回入口。":"远处的声音较轻，高频也更弱。请用双声道耳机。";
+      if(!maze){extra=action("对照正前方近声","ref");A.ref=()=>{s.stop();return s.sample(source,0,2.1,.96)}}
+    }else{
+      const voices=["bass","piano","bells","flute","strings"].slice(0,n),absent=pick(voices);
+      options=voices.map(voiceLabel);answer=voiceLabel(absent);
+      const play=(missing,t)=>voices.forEach((v,i)=>{if(missing&&v===absent)return;
+        for(let k=0;k<4;k++)s.tone([36,55,79,72,64][i]+[0,2,5,0][k],t+.42*k,.35,v,.6)});
+      listen=()=>{play(false,0);play(true,2.15)};
+      extra=action("听完整合奏","all")+action("听缺失版","part");A.all=()=>{s.stop();play(false,0)};A.part=()=>{s.stop();play(true,0)};
+      heading="第二遍少了哪件乐器？";explain="先分辨高低音区，再留意声音起落的方式。";
+    }
+    s.progress(round,total,`${round+1} / ${total}　·　正确 ${hits}`);
+    panel(s,`<span class="ag-kicker">${id===3?"标准 → 偏音":id===5?"完整 → 缺失":id===4||id===23?"建议佩戴耳机":"听音挑战"}</span>
+      <h2>${heading}</h2>${waves()}${row([action(icon("replay")+"重听","hear"),extra])}
+      <div class="ag-choices">${options.map((opt,i)=>action(opt,"answer",false,`data-i="${i}"`)).join("")}</div>
+      <div class="ag-comment" aria-live="polite"></div>`);
+    A.hear();
+  }
+  A.hear=()=>{s.stop();const wave=s.el(".ag-wave");wave.classList.add("move");const k=++serial;s.after(1850,()=>{if(serial===k)wave.classList.remove("move")});listen()};
+  A.answer=b=>{
+    if(!allow)return;allow=false;chosen=options[+b.dataset.i];const ok=chosen===answer;if(ok)hits++;else miss++;
+    s.el(".ag-choices").querySelectorAll("button").forEach(x=>{x.disabled=true;if(options[+x.dataset.i]===answer)x.classList.add("right");else if(x===b)x.classList.add("wrong")});
+    const end=round+1>=total||id===23&&miss>=3;
+    s.el(".ag-comment").innerHTML=`<b>${ok?"回答正确":"答案是 "+answer}</b><p>${explain}</p>${row([reveal,action(end?"查看结果":"下一题","next",true)])}`;
+    A.next=()=>{s.stop();round++;if(end)s.finish(100*hits/total,`${id===23?miss>=3?"回到迷宫入口。":"抵达迷宫出口。":""}${id===25?"修复":"答对"} ${hits} / ${total} ${id===25?"件乐器":"题"}`);else make()};
+  };
+  make();
+});
+
+register([21,27],s=>{
+  const lock=s.game.id===21,d=s.difficulty,n=lock?4:5+d,total=lock?3:5,A=s.actions;
+  let round=0,seq=[],count=0,hits=0,tries=0,playing=false,serial=0;
+  const light=(i,len)=>{const b=s.el(`[data-pad="${i}"]`);b.classList.add("on");s.after(len,()=>b.classList.remove("on"))};
+  function play(){
+    if(playing)return;
+    const k=++serial,speed=580-d*100;
+    count=0;playing=true;s.stop();
+    s.el(".ag-trace").textContent="请听…";s.el('[data-act="listen"]').disabled=true;
+    seq.forEach((i,x)=>{s.tone(scale[i],.28+x*speed/1000,speed*.0007,lock?"bells":"piano");if(lock||d===0)s.after(280+x*speed,()=>{if(k===serial)light(i,speed*.68)})});
+    s.after(350+seq.length*speed,()=>{if(serial===k){playing=false;s.el(".ag-trace").textContent="轮到你了";s.el('[data-act="listen"]').disabled=false}});
+  }
+  function start(){
+    if(lock||!round)seq=Array.from({length:3+round+d},()=>Math.floor(Math.random()*n));else seq.push(Math.floor(Math.random()*n));
+    s.progress(round,total,`${round+1} / ${total}`);
+    panel(s,`<span class="ag-kicker">${lock?"机关 "+(round+1):"旋律接续"}　·　${seq.length} 音</span><h2 class="ag-trace"></h2>
+    <div class="ag-gems">${noteNames.slice(0,n).map((x,i)=>action(x,"pad",false,`data-pad="${i}" style="--h:${160+31*i}"`)).join("")}</div>
+    ${row([action(icon("replay")+"再听一遍","listen")])}<p>也可使用数字键 1–${n} 按顺序演奏</p>`);
+    play();
+  }
+  function input(i){
+    if(playing||i>=n)return;light(i,180);s.tone(scale[i],0,.28,lock?"bells":"piano");
+    const ok=i===seq[count];count++;
+    s.el(".ag-trace").textContent="● ".repeat(count)+"○ ".repeat(seq.length-count);
+    if(!ok||count===seq.length){
+      playing=true;tries++;if(ok)hits++;
+      s.el(".ag-trace").textContent=ok?(lock?"锁已打开":"完全正确"):"再听一遍，留意第 "+count+" 个音";
+      s.after(950,()=>{playing=false;if(!ok)return play();
+        if(++round===total)return s.finish(100*hits/tries,`完成 ${total} 轮，最长 ${seq.length} 个音，重试 ${tries-hits} 次。`);
+        start()});
+    }
+  }
+  A.listen=play;A.pad=b=>input(+b.dataset.pad);s.bindKeys(Array.from({length:n},(_,i)=>"Digit"+(i+1)),input);start();
+});
+register([22],s=>{
+  const n=3+s.difficulty,A=s.actions;
+  const order=shuffle(Array.from({length:n},(_,i)=>i)),items=shuffle(scale).slice(0,n).map((x,i)=>[x,pick(scale),pick(scale)]);
+  let chosen=[];
+  const play=v=>{s.stop();s.playNotes(v.flatMap(x=>items[x]),"harp",.34)};
+  function draw(){
+    s.progress(chosen.length,n);
+    panel(s,`<h2>找回 ${n} 段乐谱</h2>${row([action("听原曲","hear",true),action("听我的排列","mine"),action("撤回","back")])}
+      <h2>${order.map((x,i)=>chosen[i]!=null?"ABCDE"[chosen[i]]:"＿").join("　")}</h2>
+      ${items.map((_,i)=>row([action("▷　片段 "+"ABCDE"[i],"hearOne",false,`data-i="${i}"`),action(chosen.includes(i)?"已排入":"＋ 排入","take",false,`data-i="${i}" ${chosen.includes(i)?"disabled":""}`)])).join("")}
+      ${chosen.length===n?action("提交乐谱","done",true):""}`);
+  }
+  A.hear=()=>play(order);A.mine=()=>play(chosen);A.back=()=>{chosen.pop();draw()};
+  A.hearOne=b=>play([+b.dataset.i]);A.take=b=>{chosen.push(+b.dataset.i);draw()};
+  A.done=()=>s.finish(chosen.filter((x,i)=>x===order[i]).length/n*100,"原曲顺序为 "+order.map(i=>"ABCDE"[i]).join(" → "));
+  draw();play(order);
+});
+register([28],s=>{
+  const A=s.actions,d=s.difficulty;let bpm,times=[],round=0,sum=0,estimate=0,ready=false;
+  function play(){
+    s.stop();times=[];ready=true;estimate=0;s.el(".ag-taps").textContent="跟随鼓点轻触";
+    s.el('[data-act="check"]').disabled=true;
+    for(let i=0;i<24;i++){s.drum(i%2,60*i/bpm+.15);if(d>0)s.drum(2,60*(i+.5)/bpm+.15,.5);if(d===2&&i%4===1)s.drum(0,60*(i+.75)/bpm+.15,.4)}
+  }
+  function draw(){
+    bpm=60+Math.round(Math.random()*(70+20*d));
+    s.progress(round,3,`第 ${round+1} / 3 轮`);
+    panel(s,`<span class="ag-kicker">按低鼓和军鼓跟拍</span><h2 class="ag-taps"></h2>
+      <button type="button" class="ag-tap" data-act="tap">轻触<br><small>空格键</small></button>
+      ${row([action("重新跟拍","hear"),action("提交速度","check",true)])}<p class="ag-comment">至少 5 次，建议连续敲击 8 拍。</p>`);
+    play();
+  }
+  function tap(){
+    if(!ready)return;
+    const now=s.ctx().currentTime;
+    if(times.length&&now-times.at(-1)<.19)return;
+    if(times.length&&now-times.at(-1)>1.7)times=[];
+    times.push(now);if(times.length>9)times.shift();
+    if(times.length>=2)estimate=Math.round(60*(times.length-1)/(now-times[0]));
+    s.el(".ag-taps").textContent=estimate?estimate+" BPM · "+times.length+" 拍":"继续跟拍";
+    s.el('[data-act="check"]').disabled=times.length<5;
+    s.el(".ag-tap").animate?.([{transform:"scale(.92)"},{transform:"scale(1)"}],180);
+  }
+  A.tap=tap;A.hear=play;A.check=()=>{
+    if(!ready||times.length<5)return;ready=false;s.stop();
+    const delta=Math.abs(estimate-bpm);sum+=clamp(100-delta*(3+d));round++;
+    s.el(".ag-comment").innerHTML=`目标 ${bpm} BPM，误差 ${delta} BPM　${action(round<3?"下一轮":"查看结果","next",true)}`;
+    s.el('[data-act="hear"]').disabled=true;s.el('[data-act="check"]').disabled=true;
+  };
+  A.next=()=>round===3?s.finish(sum/3,"三轮跟拍完成。用相邻点击的平均间隔估算节拍。"):draw();
+  s.bindKeys(["Space"],tap);draw();
+});
+})();
+
+;
+"use strict";
+(()=>{
+const {register,art,clamp,pick,scale}=SoundArcade;
+const colors=["#66efdb","#a997ff","#ffa184","#f9d174"];
+register([6,7,8,9,10,13,14,24],async s=>{
+  const id=s.game.id,d=s.difficulty,star=id===6,drums=id===7,hidden=id===8,keys=id===9,swipe=id===10,cut=id===13,sfx=id===14,defend=id===24;
+  const labels=drums?["底鼓","军鼓","踩镲"]:hidden?["跟拍"]:swipe?["←","↑","↓","→"]:cut?["乐团齐奏"]:sfx?["脚步","开门","碰杯"]:defend?["C","E","G","A"]:["C","D","E","G"];
+  const lanes=labels.length,pitches=defend?[60,64,67,69]:[60,62,64,67];
+  const controls=lanes===1?["Space"]:swipe?["ArrowLeft","ArrowUp","ArrowDown","ArrowRight"]:["KeyD","KeyF","KeyJ","KeyK"].slice(0,lanes);
+  const bpm=star?120:hidden?[80,104,132][d]:[90,115,144][d],beat=60/bpm;
+  const [back,...effects]=await Promise.all([star?s.buffer("media/starflight.mp3"):null,...(sfx?["floor-wood-0","door","cupClink"].map(v=>s.buffer(v)):[])]);
+  if(!s.alive())return;
+  let chart=[],steps=star?60:hidden?18:cut?8:sfx?12:32;
+  const lead=star?1.46:cut?3:1.8,travel=[1.72,1.46,1.2][d],windowSize=[.205,.154,.122][d],offset=s.ctx().baseLatency||0;
+  for(let i=0;i<steps;i++){
+    if(star&&!d&&i%4===3)continue;
+    const t=lead+(cut?i*2.65+Math.sin(i*4)*.53:sfx?i*beat*2.15:i*beat);
+    const l=drums?[0,2,1,2,0,0,1,2][i%8]:sfx?pick([0,0,1,2]):Math.floor(Math.random()*lanes);
+    chart.push({l,t,len:keys&&i%6===3?beat*1.50:0,guide:hidden&&i<8});
+    if(keys&&i%6===3)i++;
+    else if((drums||star||defend)&&d&&i%4===2&&i%8<4*d)chart.push({l:(l+1)%lanes,t:t+beat/2,len:0});
+  }
+  const end=chart.at(-1).t+chart.at(-1).len+.75;
+  let combo=0,peak=0,score=0,perfect=0,good=0,shield=6,miss=0,blur=0,nextBeat=0;
+  let stamp=0,tag="",tagColor="";
+  const hitTime=Array(lanes).fill(-10),holding={},positions=new Map();
+  s.scene(`<section class="ag-rhythm" style="--hero:url('${art(s.game.art)}')">
+    <div class="ag-r-hud"><span>${star?"星际航行":hidden?"稳定心率":cut?"等待转场":sfx?"现场拟音":bpm+" BPM"}</span><b class="ag-combo">0 连击</b><span class="ag-points">0 分</span></div>
+    <canvas class="ag-runner" aria-label="${s.game.name}演奏区"></canvas>
+    <div class="ag-keys">${labels.map((v,i)=>`<button type="button" data-lane="${i}" style="--lane:${colors[i]}">${v}<small>${lanes===1?"空格":swipe?"滑动":controls[i].slice(3)}</small></button>`).join("")}</div>
+    <p>${hidden?"第 9 拍起，闭上眼睛跟着记忆中的节拍继续。":swipe?"在画面上沿箭头方向滑动，或点击对应方向键。":sfx?"按画面中的动作补上音效。":cut?"圈与光环重叠时，按下齐奏。":keys?"有拖尾的音符需要长按。":defend?"每 6 连击恢复 1 格护盾。":"光环到线时触击对应按键。建议使用扬声器或有线耳机。"}</p>
+  </section>`);
+  const canvas=s.el("canvas"),c=canvas.getContext("2d"),buttons=[...s.el(".ag-keys").children];
+  let w,h;
+  const resize=()=>{let r=canvas.getBoundingClientRect();const f=Math.min(devicePixelRatio,2);w=r.width;h=r.height;canvas.width=w*f;canvas.height=h*f;c.setTransform(f,0,0,f,0,0)};
+  resize();s.on(window,"resize",resize);
+  const start=s.ctx().currentTime+.44,now=()=>s.ctx().currentTime-start-offset;
+  if(star)s.clip(back,.44,end+.4,.82);
+  const spark=Array.from({length:65},()=>[Math.random()*2-1,Math.random(),Math.random()*1.8+.25]);
+  const judgement=(str,color)=>{tag=str;tagColor=color;stamp=now()};
+  function fail(label){
+    miss++;combo=0;if(defend)shield=Math.max(0,shield-1);judgement(label,"#ff958f");
+  }
+  function win(p){
+    score+=p;combo++;peak=Math.max(combo,peak);if(p===100)perfect++;else good++;
+    if(defend&&combo%6===0)shield=Math.min(6,shield+1);
+    judgement(p===100?"完美":"命中",p===100?"#aeffec":"#fcdfac");
+  }
+  function release(l){
+    const n=holding[l];if(!n)return;
+    delete holding[l];n.finished=true;
+    if(now()+windowSize>=n.t+n.len)win(n.value);else fail("松得太早");
+  }
+  function press(l){
+    const t=now();if(!s.alive()||t<0||t>=end||t-hitTime[l]<.086||holding[l])return;
+    hitTime[l]=t;
+    const n=chart.find(x=>x.l===l&&!x.played&&Math.abs(x.t-t)<=windowSize);
+    if(drums)s.drum(l);else if(sfx)s.clip(effects[l],0,1.3);else if(hidden)s.drum(2,0,.45);
+    else if(cut){[36,48,55,63,67].forEach((p,i)=>s.tone(p,0,.74,i<2?"cello":"brass",.44));s.drum(0)}
+    else if(!star||n)s.tone(pitches[l],0,n?.len||.22,keys?"piano":defend?"bells":swipe?"pipa":"kalimba",star?.42:.66);
+    if(!n){if(t>lead-.32){blur++;score-=22;fail("偏离节拍")}return}
+    n.played=true;n.value=Math.abs(n.t-t)<windowSize*.54?100:70;
+    if(n.len){holding[l]=n;judgement("按住","#eddaff")}else win(n.value);
+  }
+  buttons.forEach((b,i)=>{
+    s.on(b,"pointerdown",e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(i)});
+    for(const k of ["pointerup","pointercancel","lostpointercapture"])s.on(b,k,()=>release(i));
+    s.on(b,"click",e=>{if(!e.detail)press(i)});
+  });
+  s.bindKeys(controls,press,release);
+  if(swipe){
+    s.on(canvas,"pointerdown",e=>{canvas.setPointerCapture(e.pointerId);positions.set(e.pointerId,[e.clientX,e.clientY])});
+    s.on(canvas,"pointermove",e=>{const from=positions.get(e.pointerId);if(!from)return;
+      const dx=e.clientX-from[0],dy=e.clientY-from[1];if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+      positions.delete(e.pointerId);press(Math.abs(dx)>Math.abs(dy)?dx<0?0:3:dy<0?1:2)});
+    s.on(canvas,"pointerup",e=>positions.delete(e.pointerId));
+  }
+  const circle=(x,y,r,color,fill=false)=>{c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.strokeStyle=c.fillStyle=color;if(fill)c.fill();else c.stroke()};
+  const line=(x,y,X,Y,color,width)=>{c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.strokeStyle=color;c.lineWidth=width;c.stroke()};
+  const label=(str,x,y,size,clr="#fff")=>{c.textAlign="center";c.font=`bold ${size}px system-ui,sans-serif`;c.fillStyle=clr;c.fillText(str,x,y)};
+  function draw(){
+    const time=now();
+    if(time>end||defend&&!shield){
+      return s.finish(score/chart.length,`${defend?shield?"守护成功！":"护盾耗尽。":""}完美 ${perfect} 次，命中 ${good} 次，最高连击 ${peak}。<br>漏接或提前松开 ${miss-blur} 次，偏离节拍 ${blur} 次。`);
+    }
+    if(!star&&!cut&&!sfx){
+      while(lead+nextBeat*beat<time+.14&&nextBeat<steps){
+        const dt=lead+nextBeat*beat-time;
+        if(dt>=0&&(!hidden||nextBeat<8)){
+          s.drum(hidden?0:2,dt,hidden?.78:.54);
+          if(!hidden&&nextBeat%2===0)s.tone([36,41,43,38][Math.floor(nextBeat/4)%4],dt,beat*1.26,"bass",.36);
+        }
+        nextBeat++;
+      }
+    }
+    for(const n of chart){
+      if(!n.played&&n.t<time-windowSize){n.played=true;fail("错过")}
+      if(holding[n.l]===n&&time>=n.t+n.len)release(n.l);
+    }
+    s.progress(time,end,defend?"护盾 "+shield+" / 6":Math.max(0,Math.ceil(end-time))+" 秒");
+    s.el(".ag-combo").textContent=combo+" 连击";s.el(".ag-points").textContent=Math.max(0,Math.round(score/chart.length))+" 分";
+    c.clearRect(0,0,w,h);
+    const lineY=h-36,mid=w/2,step=w/lanes,blind=hidden&&time>lead+7*beat+.15;
+    const X=(i,t)=>mid+((i+.5)*step-mid)*(.34+.66*t),Y=t=>24+t*(lineY-24);
+    if(star||defend)for(const [a,b,r] of spark){
+      const u=(b+time*.29+1)%1;circle(mid+a*w*u,u*h,r*u,"#e6dfffbc",true);
+    }
+    if(cut||sfx){
+      const n=chart.find(n=>n.t+.19>time);
+      if(n){
+        if(Math.abs(n.t-time)<.115){c.fillStyle="#ffeacf5a";c.fillRect(0,0,w,h)}
+        label(`${(Math.max(0,n.t-time)).toFixed(1)} s　${labels[n.l]}`,mid,38,19);
+      }
+    }
+    for(let i=0;i<=lanes;i++)line(X(i-.5,0),Y(0),X(i-.5,1),lineY,"#cebaff36",1);
+    line(0,lineY,w,lineY,"#e1d7f697",2);
+    buttons.forEach((b,i)=>{
+      const hot=time-hitTime[i]<.135||holding[i];b.classList.toggle("on",!!hot);
+      c.lineWidth=3;circle(X(i,1),lineY,21,colors[i],!!hot);circle(X(i,1),lineY,26,colors[i]+"40");
+    });
+    if(blind)label("维持节拍",mid,h*.37,19,"#cdc2f1");
+    else for(const n of chart){
+      const u=1-(n.t-time)/travel;if(u<0||n.played&&!holding[n.l]||n.played&&holding[n.l]!==n||hidden&&!n.guide)continue;
+      const t=Math.min(1.07,u**1.65),x=X(n.l,t),y=Y(Math.min(t,1)),color=colors[n.l],size=10+11*t;
+      if(n.len){const a=Math.max(0,u-n.len/travel)**1.65;line(x,y,X(n.l,a),Y(a),color+"99",14)}
+      c.shadowColor=color;c.shadowBlur=14;c.lineWidth=3;circle(x,y,size,color,true);c.shadowBlur=0;
+      if(swipe||sfx||drums||defend)label(labels[n.l],x,y+5,swipe?22:13,"#141122");else circle(x,y,size*.68,"#1d1b34",true);
+    }
+    if(time<0)label("准备",mid,h*.4,22);
+    if(time-stamp<.36&&tag)label(tag,mid,h*.56-28*(time-stamp),24,tagColor);
+    s.frame(draw);
+  }
+  if(canvas.getBoundingClientRect().bottom+95>innerHeight)s.el(".ag-rhythm").scrollIntoView({block:"center",behavior:"instant"});
+  draw();
+});
+})();
+
+;
+"use strict";
+(()=>{
+const {register,art,action,scale,noteNames,voiceLabel,clamp,pick,shuffle,toStudio}=SoundArcade;
+const line=(...a)=>`<div class="ag-line">${a.join("")}</div>`;
+const opts=(list,v,n=x=>x)=>list.map(x=>`<option value="${x}" ${v===x?"selected":""}>${n(x)}</option>`).join("");
+const presets=["piano","pipa","harp","flute","bells","strings","cello","kalimba","guitar","pad","brass","bass"];
+const select=(label,id,list,v,n)=>`<label>${label}<select class="ag-select" data-pick="${id}">${opts(list,v,n)}</select></label>`;
+const uid=()=>crypto.randomUUID?.()||Date.now()+"-"+Math.random();
+const track=(preset,notes,name=voiceLabel(preset))=>({name,preset,notes});
+const note=(note,time,length,velocity=.65)=>({note,time,length,velocity});
+const phrase=(seq,preset,dt,trans=0)=>track(preset,seq.flatMap((x,i)=>x?[note(scale[x-1]+trans,i*dt,.82*dt)]:[]));
+function perform(s,tracks){
+  s.stop();for(const t of tracks)for(const n of t.notes)s.tone(n.note,n.time,n.length,t.preset,n.velocity);
+}
+async function storeTracks(tracks,name){
+  tracks=tracks.filter(t=>t.notes?.length||t.blob);
+  if(!tracks.length)return notify("请先创作一段音乐。");
+  try{
+    await InspirationStorage.save({id:uid(),name,tracks:tracks.map(t=>({id:uid(),type:"notes",volume:.78,muted:false,pan:0,...t}))});
+    notify("已存到本机「灵感爆发」的工程库。");return true;
+  }catch(e){notify(e.message)}
+}
+function result(s,score,msg,tracks,prompt="",name=s.game.name){
+  s.finish(score,msg,`${prompt?`<p class="ag-recipe">${prompt}</p>`:""}${line(action("回听作品","listen"),action("保存工程","store"),action("送到灵感爆发","studio"),prompt?action("复制创作提示词","copy"):"")}`,r=>{
+    r.actions.listen=async()=>{if(await r.audio())perform(r,tracks)};
+    r.actions.store=()=>storeTracks(tracks,name);r.actions.studio=()=>toStudio(tracks,name);
+    r.actions.copy=async()=>{try{await navigator.clipboard.writeText(prompt);notify("已复制创作提示词。")}catch{const range=document.createRange();range.selectNodeContents(r.el(".ag-recipe"));getSelection().removeAllRanges();getSelection().addRange(range);notify("已选中，请长按复制。")}};
+  });
+}
+function keysView(seq,cursor,target=[],solved=[],locked=0,drum=false){
+  return `<div class="ag-steps">${seq.map((n,i)=>`<button class="ag-step ${i===cursor?"current":""} ${solved[i]?"solved":""}" data-act="slot" data-at="${i}" ${i<locked?"disabled":""} aria-label="第 ${i+1} 格，${n||"休止"}">
+    <small>${target.length?(target[i]?`${solved[i]?"✓":""}${target[i]}`:"·"):i+1}</small><b>${n?drum?n:noteNames[n-1]:"–"}</b></button>`).join("")}</div>
+    <div class="ag-pads">${noteNames.map((x,i)=>`<button data-act="note" data-n="${i+1}" style="--h:${159+24*i}"><b>${drum?["鼓","军","镲"][i%3]:x}</b><small>${i+1}</small></button>`).join("")}</div>`;
+}
+Object.assign(SoundArcade,{opts,presets,select,track,note,phrase,perform,storeTracks,keysView,line});
+register([16,20,30],s=>{
+  const id=s.game.id,d=s.difficulty,A=s.actions,first=id===16?8:0;
+  const seq=Array(16).fill(0),prior=[],theme=pick(["灯火阑珊","竹林清晨","银河夜航","雨巷奔跑"]),goalVoice=pick(presets.slice(0,8)),speed=pick([72,88,104,120]),start=Date.now();
+  let cursor=first,bpm=88,voice="piano",run=0;
+  if(first)seq.splice(0,8,...pick([[1,3,5,2,4,3,2,0],[5,6,8,5,4,6,3,2],[3,2,3,5,6,0,5,3]]));
+  const min=first+4+2*d;
+  const subtitle=id===16?`接写至少 ${min-8} 个音，以 C 或 G 结尾。`:id===20?`每小节至少 ${d+1} 个音，第一、三小节完全呼应。`:`${theme}　·　${voiceLabel(goalVoice)}　·　${speed} BPM，至少 ${min} 个音。`;
+  s.scene(`<section class="ag-panel"><span class="ag-kicker">${id===30?"限时创作":"4 / 4 拍　·　每四格一小节"}</span>
+    <h2>${subtitle}</h2>${line(select("音色","voice",presets,voice,voiceLabel),select("速度","bpm",[72,88,104,120,136],bpm))}
+    <div class="ag-edit"></div><p>选择上方格子，再点琴键或按数字 1–8。空格键写入休止。</p>
+    ${line(action("休止","rest"),action("撤回","back"),action("清空","clear"),action("试听","listen",true))}
+    ${line(action("保存工程","store"),action("完成创作","submit",true))}</section>`);
+  const build=()=>[phrase(seq,voice,60/bpm)];
+  function update(){
+    s.el(".ag-edit").innerHTML=keysView(seq,cursor,[],[],first);
+    if(id!==30)s.progress(seq.slice(first).filter(Boolean).length,16-first,`已写 ${seq.slice(first).filter(Boolean).length} 个音`);
+  }
+  function write(n){
+    if(prior.length>80)prior.shift();prior.push([cursor,seq.slice()]);
+    seq[cursor]=n;if(n)s.tone(scale[n-1],0,.26,voice);cursor=cursor===15?first:cursor+1;update();
+  }
+  A.note=b=>write(+b.dataset.n);A.slot=b=>{cursor=+b.dataset.at;if(seq[cursor])s.tone(scale[seq[cursor]-1],0,.32,voice);update()};
+  A.rest=()=>write(0);A.back=()=>{if(!prior.length)return;const [a,b]=prior.pop();cursor=a;seq.splice(0,16,...b);update()};
+  A.clear=()=>{prior.push([cursor,seq.slice()]);seq.fill(0,first);cursor=first;update()};
+  A.listen=()=>{
+    if(!seq.some(Boolean))return notify("先写入音符再试听。");
+    perform(s,build());const serial=++run;
+    for(let i=0;i<=16;i++)s.after(i*60000/bpm,()=>{if(run!==serial)return;s.el(".ag-steps .tick")?.classList.remove("tick");s.el(`[data-at="${i}"]`)?.classList.add("tick")});
+  };
+  A.store=()=>storeTracks(build(),s.game.name);
+  A.submit=()=>{
+    const count=seq.filter(Boolean).length;
+    if(count<=seq.slice(0,first).filter(Boolean).length){if(id===30&&Date.now()-start>=59990)return s.finish(0,"时间到了。下次先点几个琴键，写下你的动机。");return notify("请先写入自己的旋律。")}
+    const bars=Array.from({length:4},(_,i)=>seq.slice(i*4,i*4+4));
+    const points=id===16?60*Math.min(1,seq.slice(8).filter(Boolean).length/(min-8))+([1,5,8].includes(seq.filter(Boolean).at(-1))?40:0):
+      id===20?bars.filter(b=>b.filter(Boolean).length>d).length*15+(bars[0].some(Boolean)&&String(bars[0])===String(bars[2])?40:0):
+      50*Math.min(1,count/min)+(voice===goalVoice?25:0)+(bpm===speed?25:0);
+    result(s,points,`${count} 个音 · ${voiceLabel(voice)} · ${bpm} BPM<br>${subtitle}`,build());
+  };
+  s.on(s.el('[data-pick="voice"]'),"change",e=>{voice=e.target.value;s.tone(67,0,.56,voice)});
+  s.on(s.el('[data-pick="bpm"]'),"change",e=>bpm=+e.target.value);
+  s.bindKeys([...scale.map((_,i)=>"Digit"+(i+1)),"Space"],i=>write((i+1)%9));
+  update();if(first)A.listen();
+  function clock(){const left=Math.ceil(60-(Date.now()-start)/1000);s.progress(60-left,60,`剩余 ${Math.max(0,left)} 秒`);if(left<=0)A.submit();else s.after(220,clock)}
+  if(id===30)clock();
+});
+
+register([11,12],s=>{
+  const two=s.game.id===12,d=s.difficulty,A=s.actions;
+  const cases=[
+    ["归家","温暖","大调","钢琴或竖琴",["piano","harp"],80,"渐强"],
+    ["告别","惆怅","小调","大提琴或弦乐",["cello","strings"],64,"渐弱"],
+    ["追踪","紧迫","小调","琵琶或铜管",["pipa","brass"],128,"渐强"],
+    ["初遇","轻快","大调","长笛或拇指琴",["flute","kalimba"],112,"渐弱"]
+  ];
+  const targets=two?[pick([cases[0],cases[3]]),pick([cases[1],cases[2]])]:[pick(cases)];
+  let choice={lead:"piano",mode:"小调",speed:"96",shape:"渐弱"},stage=0,versions=[],value=0;
+  function compose(c){
+    const dt=60/+c.speed*.5,major=c.mode==="大调",low=c.lead==="cello"?-12:0;
+    const notes=[60,67,major?64:63,62,65,major?69:68,67,0,62,65,67,74,72,0,67,60];
+    return [track(c.lead,notes.flatMap((v,i)=>v?[note(v+low,i*dt,dt*.92,.37+.47*(c.shape==="渐强"?i:15-i)/15)]:[])),
+    track("pad",[48,41,43,48].flatMap((v,i)=>[note(v,i*dt*4,dt*3.9,.45),note(v+7,i*dt*4,dt*3.9,.34)]))];
+  }
+  function show(){
+    const t=targets[stage];
+    s.progress(stage,targets.length,`镜头 ${stage+1} / ${targets.length}`);
+    s.scene(`<section class="ag-panel ag-film"><div class="ag-train" style="--hero:url('${art("noircity")}')"><i></i><b>末班列车　/　${t[0]}</b></div>
+      <h2>让观众感到${t[1]}</h2><p>导演要求　${t[2]} · ${t[3]} · ${t[5]} BPM · ${t[6]}。${d===0?"速度允许相差 16 BPM。":d===1?"速度允许相差 8 BPM。":"速度要完全一致。"}</p>
+      ${line(select("主奏","lead",presets,choice.lead,voiceLabel),select("和声","mode",["大调","小调"],choice.mode),select("速度","speed",[64,72,80,88,96,104,112,120,128].map(String),choice.speed),select("走向","shape",["渐强","渐弱"],choice.shape))}
+      ${line(action("播放声画","watch",true),stage?action("比较上一版","previous"):"",action(two&&!stage?"保留并换情绪":"交给导演","submit"))}</section>`);
+    s.el(".ag-area").querySelectorAll("select").forEach(x=>x.onchange=()=>{choice[x.dataset.pick]=x.value});
+  }
+  function watch(c){
+    perform(s,compose(c));const el=s.el(".ag-train");el.classList.remove("moving");el.style.setProperty("--time",480/+c.speed+"s");void el.offsetWidth;el.classList.add("moving");
+  }
+  A.watch=()=>watch(choice);A.previous=()=>watch(versions[0]);
+  A.submit=()=>{
+    const t=targets[stage];value+=[t[2]===choice.mode,t[4].includes(choice.lead),Math.abs(+choice.speed-t[5])<=(2-d)*8,t[6]===choice.shape].filter(Boolean).length*25;
+    versions.push({...choice});if(++stage<targets.length)return show();
+    let offset=0;
+    const all=versions.flatMap((c,i)=>{const tracks=compose(c);for(const t of tracks){t.name=targets[i][0]+" · "+t.name;t.notes.forEach(n=>n.time+=offset)}offset+=480/+c.speed+.3;return tracks});
+    const prompt="雨夜末班列车，电影配乐，无人声。"+versions.map((v,i)=>`${targets[i][0]}段用${voiceLabel(v.lead)}主奏，${v.speed} BPM，C ${v.mode}，衬以持续的开放五度，旋律${v.shape}。`).join("");
+    result(s,value/targets.length,"按配器、调式、速度与力度走向四项任务计分。",all,prompt);
+  };
+  show();
+});
+register([15],s=>{
+  const A=s.actions,d=s.difficulty,goal=[pick([40,55,70]),pick([0,100,200]),pick([-2,0,2])],v=[90,400,4];
+  const build=([vol,delay,tune])=>[phrase([1,3,5,4,2,3,1,0],"piano",.4),track("flute",[72,76,79,72].map((n,i)=>note(n+tune,i*.8+delay/1000,.64,vol/100)))];
+  s.scene(`<section class="ag-panel"><span class="ag-kicker">混音诊所</span><h2>让长笛回到原位</h2><p>钢琴固定不动。目标和当前版本可以反复对比。</p>
+    ${line(action("听目标","ref"),action("听当前","mine",true))}
+    ${["长笛力度 / %","长笛延迟 / 毫秒","长笛移调 / 半音"].map((label,i)=>`<label class="ag-slider">${label}<input type="range" min="${[10,0,-5][i]}" max="${[100,500,5][i]}" step="${[5,50,1][i]}" value="${v[i]}" data-mix="${i}"><output>${v[i]}</output></label>`).join("")}
+    ${line(action("对比提示","hint"),action("提交混音","submit",true))}<p class="ag-comment"></p></section>`);
+  s.on(s.el(".ag-area"),"input",e=>{const x=e.target;v[+x.dataset.mix]=+x.value;x.nextElementSibling.textContent=x.value});
+  A.ref=()=>perform(s,build(goal));A.mine=()=>perform(s,build(v));
+  A.hint=()=>{s.el(".ag-comment").textContent=goal.map((x,i)=>["力度","延迟","音高"][i]+(v[i]===x?"合适":v[i]>x?"偏高":"偏低")).join(" · ")};
+  A.submit=()=>result(s,100-v.reduce((sum,x,i)=>sum+Math.abs(x-goal[i])/[5,50,1][i]*(3+d),0),`目标为力度 ${goal[0]}%，延迟 ${goal[1]} 毫秒，移调 ${goal[2]} 半音。`,build(v));
+  A.ref();
+});
+register([18],s=>{
+  const A=s.actions,all=["C","Am","F","G","Dm","Em"].slice(0,4+s.difficulty);
+  const tones=[[48,55,64],[45,52,60],[41,48,57],[43,50,59],[50,57,65],[52,59,67]];
+  const goal=shuffle(all).slice(0,4),mine=Array(4).fill("C");
+  const build=names=>[track("piano",names.flatMap((x,i)=>tones[all.indexOf(x)].map(v=>note(v,i, .86))))];
+  function draw(){
+    s.scene(`<section class="ag-panel"><h2>还原四个和弦</h2><p>点击和弦块切换并试听。候选为 ${all.join(" · ")}。</p>
+    <div class="ag-gems">${mine.map((n,i)=>action(n,"chord",false,`data-i="${i}" style="--h:${166+i*36}"`)).join("")}</div>
+    ${line(action("听目标","ref",true),action("听拼合","mine"),action("提交","submit"))}</section>`);
+  }
+  A.chord=b=>{let i=+b.dataset.i;mine[i]=all[(all.indexOf(mine[i])+1)%all.length];perform(s,build([mine[i]]));draw()};
+  A.ref=()=>perform(s,build(goal));A.mine=()=>perform(s,build(mine));
+  A.submit=()=>result(s,25*mine.filter((n,i)=>n===goal[i]).length,"目标进行为 "+goal.join(" → "),build(mine));
+  draw();A.ref();
+});
+
+function waveClip(sources,grid,dt){
+  const rate=44100,count=Math.round(8*dt*rate),data=new Float32Array(count);
+  for(let j=0;j<4;j++){
+    const buf=sources[j],samples=buf.getChannelData(0);
+    for(let k=0;k<8;k++)if(grid[j][k]){
+      const m=Math.min(Math.floor(.5*rate),Math.floor(samples.length*rate/buf.sampleRate));
+      for(let i=0;i<m;i++)data[(Math.round(k*dt*rate)+i)%count]+=samples[Math.floor(i*buf.sampleRate/rate)]*.68*Math.min(1,(m-i)/1323);
+    }
+  }
+  const a=new ArrayBuffer(44+count*2),view=new DataView(a);
+  function string(i,v){for(let j=0;j<v.length;j++)view.setUint8(i+j,v.charCodeAt(j))}
+  string(0,"RIFF");view.setUint32(4,36+count*2,true);string(8,"WAVEfmt ");view.setUint32(16,16,true);
+  view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,2*rate,true);view.setUint16(32,2,true);view.setUint16(34,16,true);
+  string(36,"data");view.setUint32(40,2*count,true);for(let i=0;i<count;i++)view.setInt16(44+i*2,Math.round(clamp(data[i],-1,1)*32766),true);
+  return new File([a],"生活节拍.wav",{type:"audio/wav"});
+}
+register([19],async s=>{
+  const A=s.actions,d=s.difficulty,dt=.325,grid=Array.from({length:4},()=>Array(8).fill(false)),labels=["玻璃","水滴","木板","车铃"];
+  const buffers=await Promise.all(["glass","puddleStep","floor-wood-0","bicycle"].map(k=>s.buffer(k)));if(!s.alive())return;
+  let serial=0;
+  const file=()=>waveClip(buffers,grid,dt);
+  function studio(){const msg=InspirationStudio.addSoundscape(file(),8*dt);if(msg)notify(msg);else location.hash="#inspiration"}
+  function play(a){a.stop();const run=++serial;for(let i=0;i<16;i++){
+    grid.forEach((r,j)=>{if(r[i%8])a.clip(buffers[j],i*dt,.5,.68)});
+    a.after(i*dt*1000,()=>{if(run===serial)a.el(".ag-area").querySelectorAll("[data-beat]").forEach(x=>x.classList.toggle("tick",+x.dataset.beat===i%8))});
+  }a.after(16*dt*1000,()=>{if(run===serial)a.el(".ag-area").querySelectorAll(".tick").forEach(x=>x.classList.remove("tick"))})}
+  const measures=()=>[grid.filter(r=>r.some(Boolean)).length,grid[0].filter((_,i)=>grid.some(r=>r[i])).length];
+  function draw(){
+    const [n,b]=measures();s.progress(n,4,`${n} 种声音 · ${b} 个落点`);
+    s.scene(`<section class="ag-panel"><h2>身边的声音，排成八拍</h2><p>至少用 ${2+d} 种声音，覆盖 ${4+2*d} 个落点。轻点左侧听原声。</p>
+      <div class="ag-beats">${grid.map((r,j)=>action(labels[j],"sample",false,`data-j="${j}"`)+r.map((x,i)=>`<button aria-label="${labels[j]}第 ${i+1} 拍" class="ag-step" data-act="beat" aria-pressed="${x}" data-beat="${i}" data-j="${j}">${x?"●":i+1}</button>`).join("")).join("")}</div>
+      ${line(action("播放两遍","listen",true),action("清空","clear"),action("完成","submit"))}</section>`);
+  }
+  A.sample=b=>s.clip(buffers[+b.dataset.j],0,1.2);
+  A.beat=b=>{let row=grid[+b.dataset.j],i=+b.dataset.beat;row[i]=!row[i];if(row[i])A.sample(b);draw()};
+  A.clear=()=>{grid.forEach(r=>r.fill(false));s.stop();serial++;draw()};A.listen=()=>play(s);
+  A.submit=()=>{const [n,b]=measures();if(!n)return notify("先点亮几个节拍。");
+    s.finish(50*Math.min(1,n/(2+d))+50*Math.min(1,b/(4+2*d)),`采样 ${n} 种，覆盖 ${b} 拍。`,line(action("回听","listen"),action("保存工程","store"),action("送到灵感爆发","studio")),r=>{
+      r.actions.listen=async()=>{if(await r.audio())play(r)};r.actions.store=()=>storeTracks([{type:"file",name:"生活节拍",blob:file(),duration:8*dt}],"万物皆乐器");r.actions.studio=studio;
+    })};
+  draw();
+});
+register([17],s=>{
+  const A=s.actions,d=s.difficulty,scenes={rain:"落雨",brook:"溪流",wind:"风声",stars:"星光"},p=SoundArcade.user();
+  const goals=[["雾中山寺","wind","bells","flute"],["银河漫游","stars","pad","harp"],["林间苏醒","brook","pipa","kalimba"],["旧城夜雨","rain","piano","cello"]],g=pick(goals);
+  const sel=["harp","strings","rain"],hint=`${scenes[g[1]]}、${voiceLabel(g[2])}与${voiceLabel(g[3])}`;
+  const tracks=()=>[phrase([1,5,2,3,6,0,4,3,2,0,1,0],sel[0],.45),phrase([1,0,5,0,4,0,3,0,2,0,1,0],sel[1],.45,-12)];
+  const mix=()=>{perform(s,tracks());s.sample(sel[2],0,5.5,.52)};
+  function draw(){
+    s.scene(`<section class="ag-panel"><span class="ag-kicker">调制目标</span><h2>${g[0]}</h2><p>${d?d===1?scenes[g[1]]+"与"+voiceLabel(g[2])+"，再加一种乐器。":"尝试还原隐藏配方。":hint}</p>
+      ${line(select("主奏",0,presets,sel[0],voiceLabel),select("伴奏",1,presets,sel[1],voiceLabel),select("环境",2,Object.keys(scenes),sel[2],k=>scenes[k]))}
+      ${line(action("融合试听","mix",true),action("收藏配方","store"),action("检验","submit"))}
+      <p>本机配方 · ${p.loops.length} / 20</p>${line(...p.loops.map(([x,y,z],i)=>action(voiceLabel(x)+" + "+voiceLabel(y)+" · "+scenes[z],"load",false,`data-i="${i}"`)))}</section>`);
+    s.el(".ag-area").querySelectorAll("select").forEach(x=>x.onchange=()=>sel[+x.dataset.pick]=x.value);
+  }
+  A.mix=mix;A.store=()=>{if(!p.loops.some(x=>String(x)===String(sel)))p.loops.unshift(sel.slice());p.loops.length=Math.min(20,p.loops.length);SoundArcade.save();draw()};
+  A.load=b=>{sel.splice(0,3,...p.loops[+b.dataset.i]);draw();mix()};
+  A.submit=()=>{const value=g.slice(1).filter(k=>sel.includes(k)).length*100/3;
+    A.store();s.finish(value,`目标配方为${hint}。<br>当前配方已收藏，送往工作台时仅包含两条乐器轨。`,line(action("回听配方","mix"),action("送到灵感爆发","studio")),r=>{
+      r.actions.mix=async()=>{if(await r.audio()){perform(r,tracks());r.sample(sel[2],0,5.5,.52)}};r.actions.studio=()=>toStudio(tracks(),g[0]);
+    })};
+  draw();
+});
+register([29],s=>{
+  const A=s.actions,d=s.difficulty,budget=10-d,roles=["低音","和声","主旋律","装饰音"];
+  const options=[["cello",0,3],["bass",0,2],["strings",1,4],["pad",1,2],["flute",2,2],["brass",2,4],["pipa",2,3],["harp",3,2],["bells",3,1]];
+  const want=pick(["flute","pipa","brass"]),max=want==="brass"?Math.max(9,budget):budget;
+  let chosen=[];
+  const seqs=[[1,0,1,0,4,0,5,0,1,0,0,0],[3,5,3,5,6,4,2,5,3,5,1,0],[5,3,4,6,8,6,5,3,2,1,0,0],[0,0,0,5,0,0,0,6,0,3,5,1]];
+  const build=()=>chosen.map(i=>{const [v,r]=options[i];return phrase(seqs[r],v,.36,[-24,-12,0,12][r])});
+  function draw(){
+    const cost=chosen.reduce((a,i)=>a+options[i][2],0);s.progress(cost,max,`预算 ${cost} / ${max}`);
+    s.scene(`<section class="ag-panel"><h2>预算还剩 ${max-cost} 点</h2><p>四种声部各选一件，主旋律使用${voiceLabel(want)}。点选时试听，再点取消。</p>
+    <div class="ag-choices">${options.map(([v,r,c],i)=>action(`${voiceLabel(v)} · ${roles[r]} ${c}`,"instrument",false,`data-i="${i}" aria-pressed="${chosen.includes(i)}"`)).join("")}</div>
+    ${line(action("试听合奏","listen"),action("提交编制","submit",true))}</section>`);
+  }
+  A.instrument=b=>{const i=+b.dataset.i,[v,r]=options[i];if(chosen.includes(i))chosen=chosen.filter(x=>x!==i);else{chosen=chosen.filter(x=>options[x][1]!==r).concat(i);s.tone(64-6*(2-r),0,.67,v)}draw()};
+  A.listen=()=>perform(s,build());A.submit=()=>{if(!chosen.length)return notify("请先选择乐器。");
+    result(s,chosen.length*15+(chosen.some(i=>options[i][0]===want)?20:0)+(chosen.reduce((a,i)=>a+options[i][2],0)<=max?20:0),"每种声部 15 分，指定主奏与预算合规各 20 分。",build())};draw();
+});
+})();
+
+;
+"use strict";
+(()=>{
+const {register,action,art,scale,pick,voiceLabel,select,keysView,line,toStudio,phrase,storeTracks,user,save}=SoundArcade;
+const chapters=[
+  ["雨巷初醒","sound-street","钢琴的回声穿过街角。"],["午夜咖啡馆","sound-cafe","杯沿泛起细小的光。"],
+  ["竹影山谷","sound-bamboo","一阵风唤醒了林间古钟。"],["白沙古城","sound-desert","城门只会向完整的乐句开启。"],
+  ["零度冰原","sound-ice","裂隙之间多出一组切分音。"],["沉没剧场","sound-reef","珊瑚舞台等候一场水下演出。"],
+  ["萤火森林","sound-magic","把闪烁的萤火连成旋律。"],["万川渡口","sound-river","守住每一次弱拍，唤醒巨浪。"],
+  ["天外信号","sound-orbit","每个空格都藏有一颗星。"],["光年之外","science","接收远方星球的和声。"],
+  ["风暴之眼","stormrescue","用交织的音轨平息风暴。"],["万象之城","echoes","重组最后一段旋律，让群星再次共鸣。"]
+];
+const names=["雨燕","海棠","松风","珊瑚","琥珀","星沙","飞鸟","晚萤","极光","远帆","月白","长河","冬青","小满","白鹭","云杉"];
+const instrumentsOnline=["piano","cello","harp","flute","bells","strings","pipa","bass","guitar","kalimba","drums","pad","brass"];
+function target(stage){
+  return Array.from({length:16},(_,i)=>(i%2===0||stage>=4&&i%4===3||stage>=8)?1+(Math.floor(i/2)*3+stage*2+(i%2)*2+Math.floor(i*i/8))%8:0);
+}
+const empty=()=>Array(16).fill(0);
+const reasons={full:"房间已满 8 人，请换个房间。",gone:"房间不存在或已因长时间无人而关闭。",fast:"操作稍快，请稍等几秒再试。",busy:"当前房间较多，请稍后再试。",input:"检查房间码。",taken:"请重新创建房间。"};
+register(["online"],(s,params,root)=>{
+  const A=s.actions,secret=SoundEnsemble.identity(),part={voice:"piano",face:Math.floor(Math.random()*names.length),seq:empty()};
+  let code="",room=null,mode="adventure",bpm=100,stage=0,cursor=0,timer,solo=false,running=false,playing=true;
+  let offset=0,record=Infinity,beat=-1,last=-1,loaded="",request,muted=new Set(),leaving=false;
+  const query=(params.get("room")||"").toUpperCase();
+  const valid=x=>/^[A-HJ-NP-Z2-9]{10}$/.test(x);
+  const message=(key)=>({action:key,secret,part,bpm,code,mode,stage});
+  const title=()=>(mode==="jam"?"自由合奏":chapters[stage]?.[0]||"万象之城");
+  const now=()=>Date.now()+offset;
+  const patterns=()=>room.people.map(p=>p.id===room.me?{...p,...part}:p);
+  const audible=()=>patterns().filter(p=>!muted.has(p.id));
+  const setStatus=(msg,bad=false)=>{const x=s.el(".ag-network");if(x){x.textContent=msg;x.classList.toggle("bad",bad)}};
+  function enter(){
+    root.innerHTML=`<header class="ag-title"><a href="#arcade" class="ag-btn">${icon("gamepad")}大厅</a>
+      <h1>万象回响</h1><span class="ag-kicker">1–8 人</span></header><div class="ag-area"></div>`;
+    s.scene(`<section class="ag-entry">
+      <div class="ag-portal" style="--hero:url('${art("echoes")}')"><div><span class="ag-kicker">${icon("radio")} 万象回响　/　ONLINE</span>
+      <h2>与朋友一起，<br>唤醒无声之城。</h2><p>一人一件乐器，在同一条循环乐句里相遇。</p></div></div>
+      <div class="ag-panel"><div class="ag-line">
+        ${select("乐手","face",names.map((_,i)=>i),part.face,i=>names[i])}
+        ${select("乐器","selectVoice",instrumentsOnline,part.voice,voiceLabel)}</div>
+        <h3>加入朋友的合奏</h3><div class="ag-line"><input type="text" maxlength="14" class="ag-code" aria-label="10 位房间码" autocomplete="off" placeholder="输入 10 位房间码" value="${valid(query)?query:""}">${action("加入","join",!!valid(query))}</div>
+        <h3>开始新演出</h3>${line(select("玩法","mode",["adventure","jam"],"adventure",x=>x==="jam"?"自由合奏":"十二章冒险"),select("速度","bpm",[80,100,120,140],100,x=>x+" BPM"))}
+        ${line(action("创建房间","create",true),action("单人练习","solo"))}<p class="ag-network" role="status"></p>
+        <p class="ag-fine">联机仅同步化名、乐器和音符，无需麦克风。仅将邀请码发给朋友。房间空置 30 分钟后失效。单人练习可离线使用。</p></div></section>
+      <h2 class="ag-section">回响之旅　<small>本机进度 ${user().unlocked} / 12</small></h2>
+      <section class="ag-map">${chapters.map(([n,b],i)=>`<button data-act="chapter" data-chapter="${i}" ${i>user().unlocked?"disabled":""} style="--hero:url('${art(b)}')"><small>${i<user().unlocked?"✓ ":i>user().unlocked?"待解锁 ":"练习 "}${String(i+1).padStart(2,"0")}</small>${n}</button>`).join("")}</section>`);
+    s.on(s.el(".ag-code"),"keydown",e=>{if(e.key==="Enter")s.run(()=>start("join"))});
+    if(valid(query))setStatus("朋友的房间码已填好，选好乐器后点加入。");
+  }
+  async function start(kind,index=0){
+    if(running||room)return;
+    code=kind==="join"?s.el(".ag-code").value.replace(/[\s-]/g,"").toUpperCase():"";
+    if(kind==="join"&&!valid(code))return setStatus("请填写 10 位房间码，不含 I、O、1、0。",true);
+    const value=k=>s.el(`[data-pick="${k}"]`).value;
+    solo=kind==="solo"||kind==="chapter";stage=+index;
+    part.voice=value("selectVoice");part.face=+value("face");bpm=+value("bpm");mode=kind==="chapter"?"adventure":value("mode");
+    setStatus(solo?"准备琴键…":"正在连接合奏房间…");running=true;
+    try{
+      if(!await s.audio())return;
+      if(solo){
+        room={me:"self",host:"self",people:[{...part,id:"self"}],epoch:Date.now(),stage,bpm,mode};
+        draw();transport();return;
+      }
+    }finally{running=false}
+    await sync(kind==="join"?"sync":"create");
+  }
+  A.join=()=>start("join");A.create=()=>start("create");A.solo=()=>start("solo");A.chapter=b=>start("chapter",b.dataset.chapter);
+  const playTone=(p,n,dt=0,volume=.64)=>{
+    if(!n)return;
+    if(p.voice==="drums")s.drum((n-1)%3,dt,volume);
+    else s.tone(scale[n-1]-(p.voice==="bass"?24:p.voice==="cello"?12:0),dt,26/bpm,p.voice,volume);
+  };
+  function transport(){
+    if(!s.alive()||!room)return;
+    const dt=30000/bpm,elapsed=now()-room.epoch,idx=Math.floor(elapsed/dt);
+    if(beat<idx-1||beat>idx+1)beat=idx-1;
+    if(playing&&stage<12){
+      const all=audible();
+      while((beat+1)*dt<=elapsed+140){
+        beat++;const delta=beat*dt-elapsed;
+        if(delta>=-60&&beat>=0)for(const p of all)playTone(p,p.seq[beat%16],Math.max(0,delta)/1000,.69/Math.sqrt(Math.max(1,all.length*.7)));
+      }
+    }
+    if(idx!==last){
+      last=idx;
+      const stageView=s.el(".ag-chapter");
+      if(playing&&stage<12){
+        let sounding=0;
+        for(const [i,p] of patterns().entries()){
+          const n=p.seq[idx%16];
+          if(n&&!muted.has(p.id)){
+            sounding++;
+            const card=s.el('.ag-people [data-i="'+i+'"]');
+            card?.animate?.([{borderColor:"#90f6db",background:"#275753"},{borderColor:"#554672",background:"#302a49"}],Math.min(380,dt*1.6));
+          }
+        }
+        if(sounding>0&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+          stageView?.querySelector(".ag-lights")?.animate?.([{opacity:Math.min(.67,.2+sounding*.07),transform:"translateY(6px)"},{opacity:.08,transform:"translateY(-4px)"}],Math.min(600,dt*2));
+        }
+      }
+      s.el(".ag-steps .tick")?.classList.remove("tick");
+      if(playing)s.el(`.ag-steps [data-at="${idx%16}"]`)?.classList.add("tick");
+      if(mode==="adventure"&&stage<12)statusBar();
+    }
+    s.after(38,transport);
+  }
+  function validate(){
+    const targetNotes=target(stage),players=patterns();
+    const hits=targetNotes.map((n,i)=>!!n&&players.some(p=>p.seq[i]===n));
+    const count=hits.filter(Boolean).length,total=targetNotes.filter(Boolean).length;
+    const partners=players.filter(p=>targetNotes.some((n,i)=>n&&p.seq[i]===n)).length;
+    const grouped=partners>=Math.min(2,players.length),wait=Math.max(0,Math.ceil((room.epoch+480000/bpm-now())/1000));
+    return {targetNotes,hits,count,total,grouped,wait,ok:count===total&&grouped&&!wait};
+  }
+  function statusBar(){
+    const el=s.el(".ag-task");if(!el)return;
+    const {count,total,grouped,wait,ok}=validate(),host=room.me===room.host;
+    const meter=s.el(".ag-chapter-meter");
+    if(meter){meter.style.width=(100*count/total)+"%";meter.parentElement.classList.toggle("awake",ok)}
+    const status=count<total?"补齐上排数字":!grouped?"还需一位队友弹对至少一个音":wait?"再等 "+wait+" 秒":host?"可以唤醒了":"等待房主唤醒";
+    el.textContent=`${count} / ${total}　${status}`;
+    const button=s.el('[data-act="next"]');if(button)button.disabled=!host||!ok||running&&request?.next;
+  }
+  function update(force=false){
+    if(!room||stage===12)return;
+    const group=patterns(),view=JSON.stringify([group,room.host,cursor,Array.from(muted)]);
+    if(!force&&view===loaded){statusBar();return}
+    loaded=view;
+    const {targetNotes,hits}=mode==="adventure"?validate():{targetNotes:[],hits:[]};
+    s.el(".ag-edit").innerHTML=keysView(part.seq,cursor,targetNotes,hits,0,part.voice==="drums");
+    if(playing&&last>=0)s.el(`.ag-steps [data-at="${last%16}"]`)?.classList.add("tick");
+    const list=s.el(".ag-people"),left=list.scrollLeft;list.innerHTML=group.map((p,i)=>`<button class="ag-person" data-act="mute" data-i="${i}" aria-pressed="${muted.has(p.id)}"><b>${names[p.face]}${p.id===room.me?" · 我":""}${p.id===room.host?" ♛":""}</b><small>${muted.has(p.id)?"静音":voiceLabel(p.voice)}</small><span>${p.seq.map(x=>`<i style="height:${x?x*2+3:2}px"></i>`).join("")}</span></button>`).join("");
+    list.scrollLeft=left;statusBar();
+  }
+
+  function draw(){
+    const adventure=mode==="adventure",done=stage===12;
+    const [name,bg,story]=adventure&& !done?chapters[stage]:[done?"群星再度共鸣":"自由合奏","echoes",done?"十二座城邦都找回了自己的声音。":"写下你的节奏，等朋友用另一件乐器接住它。"];
+    s.scene(`<section class="ag-room">
+      <div class="ag-chapter" style="--hero:url('${art(bg)}')"><span class="ag-kicker">${solo?"单人练习":code}　/　${bpm} BPM　${adventure?"第 "+Math.min(stage+1,12)+" 章":""}</span><h2>${name}</h2><p>${story}</p><i class="ag-lights"></i><i class="ag-chapter-meter"></i></div>
+      <div class="ag-room-top">${solo?"":action(icon("radio")+"邀请朋友","invite")}<span class="ag-network" role="status">${solo?"本机练习":"已连接"}</span>${action("离开","exit")}</div>
+      <div class="ag-invite" hidden></div>
+      ${done?'<p>十二章已完成。可以返回大厅，开启一场自由合奏。</p>':`
+      <div class="ag-panel">
+        <div class="ag-people"></div><p class="ag-fine">点乐手可在本机静音。♛ 为房主。${solo?"":"其他人的新音符同步后在下一轮响起。"}</p>
+        ${line(select("我的乐器","voice",instrumentsOnline,part.voice,voiceLabel),action("暂停收听","pause"),action("清空我的音轨","clear"))}
+        ${adventure?`<div class="ag-objective"><b class="ag-task"></b>${action(stage===11?"完成终章":"唤醒下一城","next",true)}</div>`:""}
+        <div class="ag-edit"></div>
+        <p>${adventure?"上排为全队目标，绿色表示已匹配。一格由任意队员弹对即可。多人时至少两人需要贡献。":"每 16 格循环，同伴的旋律会叠加进来。"}点选格子，再按下方琴键或电脑数字键 1–8 写入。</p>
+        ${line(action("休止","rest"),action("保存合奏","store",true),action("送到灵感爆发","studio"))}
+        <p class="ag-fine">${adventure?"过关会清空本章音符，喜欢的合奏请先保存。":""}保存和转入工作台时只包含未静音的声部，鼓组也可继续编辑。</p>
+      </div>`}</section>`);
+    if(!done){
+      s.el('[data-pick="voice"]').onchange=e=>{part.voice=e.target.value;playTone(part,5);update()};
+      s.el('[data-act="pause"]').textContent=playing?"暂停收听":"继续收听";
+      update(true);
+    }
+  }
+  function unlock(i){
+    const profile=user();
+    if(i>profile.unlocked){profile.unlocked=i;profile.xp+=60;save();notify("新章节已完成，获得 60 XP。")}
+    s.stop();beat=-1;last=-1;cursor=0;part.seq=empty();s.playNotes([60,67,72,76],"harp",.15);
+  }
+  let pending=false;
+  async function sync(op="sync"){
+    if(running||!s.alive()||solo||leaving)return;
+    clearTimeout(timer);running=true;
+    const t=Date.now(),ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),12000);
+    request={ctl,next:op==="next"};let retry=1480;
+    try{
+      const data=await SoundEnsemble.call(message(op),ctl.signal);
+      if(!s.alive()||leaving)return;
+      const rtt=Date.now()-t,delta=data.now-t-rtt/2;
+      if(!room||rtt<=record+100){offset=room?offset*.68+delta*.32:delta;record=Math.min(record,rtt)}
+      const first=!room,changed=!first&&data.stage!==stage;
+      if(changed)unlock(data.stage);
+      room=data;stage=data.stage;code=data.code;bpm=data.bpm;mode=data.mode;
+      if(first||changed)draw();else update();
+      if(first)transport();
+      setStatus(`${data.people.length} / 8 在线 · ${room.me===room.host?"我是房主":"乐手"}`);
+      if(op==="next"&&!changed)notify("请确认队友的音符已经同步，再试一次。");
+    }catch(e){
+      if(!s.alive()||leaving)return;
+      retry=3200;
+      setStatus(reasons[e.message]||(room?"连接中断，正在重试…":"未能连接，请重试或使用单人练习。"),true);
+      if(["full","gone"].includes(e.message))retry=0;
+    }finally{
+      clearTimeout(timeout);running=false;request=null;
+      if(s.alive()&&room&&!leaving&&retry){
+        const next=pending;pending=false;
+        timer=setTimeout(()=>sync(next?"next":"sync"),next?320:retry);
+      }
+    }
+  }
+  function quit(){
+    if(leaving)return;leaving=true;clearTimeout(timer);request?.ctl.abort();
+    if(room&&!solo)SoundEnsemble.call(message("leave")).catch(()=>{});
+  }
+  const exports=()=>audible().map(p=>{
+    const v=p.voice;
+    const tr=phrase(p.seq,v,30/bpm,v==="bass"?-24:v==="cello"?-12:0);
+    if(v==="drums")tr.notes=p.seq.flatMap((n,i)=>n?[{note:60+(n-1)%3,time:i*30/bpm,length:.18,velocity:.69}]:[]);
+    tr.name=names[p.face]+" · "+voiceLabel(v);return tr;
+  });
+  A.store=()=>storeTracks(exports(),title());A.studio=()=>toStudio(exports(),title());
+  A.pause=async b=>{playing=!playing;s.stop();beat=-1;if(playing)await s.audio();b.textContent=playing?"暂停收听":"继续收听"};
+  A.clear=()=>{part.seq=empty();cursor=0;update()};
+  A.mute=b=>{const k=room.people[+b.dataset.i].id;if(muted.has(k))muted.delete(k);else muted.add(k);update()};
+  A.exit=()=>{quit();if(location.hash==="#echoes")SoundArcade.render(root.parentNode,new URLSearchParams(),true);else location.hash="#echoes"};
+  A.next=()=>{
+    if(!validate().ok||room.host!==room.me)return;
+    if(solo){stage++;room.stage=stage;room.epoch=Date.now();unlock(stage);draw()}
+    else if(running)pending=true;else sync("next");
+  };
+  A.invite=async()=>{
+    const url=location.protocol.startsWith("http")?location.href.split("#")[0]+"#echoes?room="+code:"";
+    const box=s.el(".ag-invite");box.hidden=false;box.textContent=`房间码 ${code}　${url}`;
+    try{await navigator.clipboard.writeText(url||code);notify(url?"邀请链接已复制。":"房间码已复制。")}catch{notify("长按房间码或链接即可复制。")}
+  };
+  function write(n){if(!room||stage===12)return;part.seq[cursor]=n;playTone(part,n);cursor=(cursor+1)%16;update()}
+  A.slot=b=>{cursor=+b.dataset.at;playTone(part,part.seq[cursor]);update()};
+  A.note=b=>write(+b.dataset.n);A.rest=()=>write(0);
+  s.bindKeys([...scale.map((_,i)=>"Digit"+(i+1)),"Space"],i=>{if(room)write((i+1)%9)});
+  s.cleanup(quit);s.on(window,"pagehide",e=>{if(!e.persisted)quit()});enter();
+});
+})();
+
+;
+"use strict";
 
 const icons = {
+  gamepad:'<path d="M8 6h8c3 0 4 2 5 6l1 5c0 3-3 4-5 1l-2-2H9l-2 2c-2 3-5 2-5-1l1-5c1-4 2-6 5-6Z"/><path d="M6 11h4m-2-2v4m7-1h.1m2-2h.1"/>',
+  medal:'<path d="m7 14-2 8 7-4 7 4-2-8"/><circle cx="12" cy="9" r="7"/><path d="m9 9 2 2 4-4"/>',
+  radio:'<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14"/>',
+  replay:'<path d="M3 5v6h6M3 11a9 9 0 1 1 2.3 7"/>',
+  tune:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
   logo: '<path d="M2 12h3l2-5 3 10 3-14 3 16 3-9 2 2h1"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   music: '<path d="M9 18V5l11-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
@@ -16392,18 +17479,24 @@ function routePage() {
     window.SoundWorld.navigate(params);
     return;
   }
+  if (route==="arcade" || route==="echoes") SoundArcade.leave();
   if (route === "inspiration") window.InspirationStudio.leave();
   if (route === "sound-world") window.SoundWorld.leave();
-  route = ["workshop", "scenes", "home", "inspiration", "sound-world"].includes(path) || Object.hasOwn(libraryInfo, path) ? path : "home";
+  route = ["workshop", "scenes", "home", "inspiration", "sound-world","arcade","echoes"].includes(path) || Object.hasOwn(libraryInfo, path) ? path : "home";
   document.body.classList.toggle("sound-world-route", route === "sound-world");
+  document.body.classList.toggle("arcade-route",route==="arcade"||route==="echoes");
   document.body.classList.toggle("inspiration-route", route === "inspiration");
   document.querySelectorAll("[data-nav], .workshop-link").forEach((link) => {
-    const active = (link.dataset.nav ?? "workshop") === route;
+    const active = (link.dataset.nav ?? "workshop") === (route==="echoes"?"arcade":route);
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
   if (route === "home") renderHome();
+  else if(route==="arcade"||route==="echoes"){
+    stopCurrentPreview();
+    SoundArcade.render(main,params,route==="echoes");
+  }
   else if (route === "scenes") renderScenes();
   else if (route === "workshop") renderWorkshop();
   else if (route === "sound-world") {
@@ -16543,6 +17636,7 @@ function animatePlayback() {
 }
 
 async function playReference(kind, id, startAt = 0) {
+  if(route==="arcade"||route==="echoes") SoundArcade.interrupt();
   if (route === "inspiration") window.InspirationStudio.interrupt();
   if (route === "sound-world") window.SoundWorld.interrupt();
   const sameTrack = playback.kind === kind && playback.id === id;
