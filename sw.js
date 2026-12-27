@@ -1,5 +1,7 @@
 const scope = new URL(self.registration.scope);
 const entryUrl = new URL("index.html", scope);
+const adventureDir = new URL("sky/", scope);
+const adventureEntry = new URL("index.html", adventureDir);
 const manifestUrl = new URL("offline-assets.json", scope);
 const stateUrl = new URL("__soundframe_offline__/current", scope);
 const stateCacheName = "soundframe-offline-state:" + scope.pathname;
@@ -88,12 +90,15 @@ async function readManifest() {
 async function fetchAsset(url) {
   const isEntry = url === entryUrl.href;
   // The root URL is canonical on hosts that redirect /index.html.
-  const response = await fetch(isEntry ? scope.href : url, fetchOptions);
+  const canonical = url === adventureEntry.href ? adventureDir.href : url;
+  const response = await fetch(isEntry ? scope.href : canonical, fetchOptions);
   if (response.status !== 200 || response.type === "opaque") throw new Error("Offline asset unavailable");
 
   const html = /^text\/html(?:\s*;|$)/i.test(response.headers.get("Content-Type") || "");
   if (isEntry) {
     if (!html || !hasAppMarker(await response.clone().text())) throw new Error("Offline application missing marker");
+  } else if (url === adventureEntry.href) {
+    if (!html || !(await response.clone().text()).includes('id="playfield"')) throw new Error("Sky scene unavailable");
   } else if (html) {
     throw new Error("Received a page in place of an offline asset");
   }
@@ -261,7 +266,8 @@ async function preferNetwork(request, isEntry) {
       const shell = await matchedApp(state.cacheName);
       if (shell) return shell;
     } else {
-      const response = await caches.match(request.url, { cacheName: state.cacheName });
+      const target = request.url === adventureDir.href ? adventureEntry.href : request.url;
+      const response = await caches.match(target, { cacheName: state.cacheName });
       if (response) {
         const range = audioRange(request);
         return range ? rangedAudio(response, range) : response;
@@ -279,7 +285,7 @@ self.addEventListener("fetch", event => {
 
   const isEntry = request.mode === "navigate" &&
     (url.pathname === scope.pathname || url.pathname === entryUrl.pathname);
-  if (request.mode === "navigate" && !isEntry) return;
+  if (request.mode === "navigate" && !isEntry && ![adventureEntry.pathname, adventureDir.pathname].includes(url.pathname)) return;
 
   event.respondWith(preferNetwork(request, isEntry));
 });
