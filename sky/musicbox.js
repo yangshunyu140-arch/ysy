@@ -114,8 +114,8 @@ window.makeAngel=function(W){
    });
    v.copy(root.position);v.y+=1.779;v.project(W.camera);
    if(hidden||d>8||v.z>1||v.z<0||Math.abs(v.x)>.9||Math.abs(v.y)>.84)return;
-   name.hidden=false;name.style.left=clamp((1+v.x)*innerWidth/2,68,innerWidth-68)+"px";
-   name.style.top=clamp((1-v.y)*innerHeight/2,83,innerHeight-96)+"px";
+   name.hidden=false;name.style.left=clamp((1+v.x)*SkyScreen.width/2,68,SkyScreen.width-68)+"px";
+   name.style.top=clamp((1-v.y)*SkyScreen.height/2,83,SkyScreen.height-96)+"px";
    if(ready!==gift){ready=gift;name.textContent=gift?"♫　铃羽":"♬　乐符天使 · 铃羽"}
  }
  function clamp(x,a,b){return Math.max(a,Math.min(x,b))}

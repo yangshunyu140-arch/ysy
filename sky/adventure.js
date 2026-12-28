@@ -2,7 +2,7 @@
 (()=>{
  const $=s=>document.querySelector(s),$$=s=>Array.from(document.querySelectorAll(s));
  const {lands,markers,shards,surface}=SkyWorld,coarse=matchMedia("(pointer:coarse)").matches||navigator.maxTouchPoints>0;
- const low=coarse||innerWidth<850||navigator.hardwareConcurrency<=4;
+ const low=coarse||SkyScreen.width<850||navigator.hardwareConcurrency<=4;
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),phrase=[0,2,1],finale=[0,2,1,3,2];
  const key="soundframe.sky.ch1.1",audioKey=key+".audio";
  function read(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}}
@@ -28,7 +28,7 @@
    $("#tide").textContent=dark===2?"☀　天空城堡":"鲸歌归航";
    $("#mist").textContent=dark===1?"☀　天空城堡":"☾　雾海听灯";
    $("#play").textContent=S.started?(["继续旅程　✦","继续夜游　✦","继续归航　✦"][dark]):"踏上旅程　✦";
-   $("#status").textContent=S.started?lands[surface(S.x,S.z).id].name+"　·　音羽 "+scoreText(dark)+"　·　已自动保存":"拖动汐音可旋转　·　戴耳机听声寻路";
+   $("#status").textContent=S.started?lands[surface(S.x,S.z).id].name+"　·　音羽 "+scoreText(dark)+"　·　已自动保存":coarse?"横向持机　·　拖动角色旋转":"拖动汐音可旋转　·　戴耳机听声寻路";
  }
  title();
  function save(){
@@ -134,8 +134,8 @@
     const pos=new THREE.Vector3(x,(surface(x,z)?.y||0)+3.62,z).project(W.camera);
     const rel=A.relative(x,z,p,yaw),behind=(p.x-x)*Math.sin(yaw)+(p.z-z)*Math.cos(yaw)<0;
     const sign=rel.pan<0?-1:1,edge=behind||Math.abs(pos.x)>.8;
-    const px=edge?(sign<0?60:innerWidth-60):clamp((pos.x+1)*innerWidth*.5,60,innerWidth-60);
-    el.style.left=px+"px";el.style.top=(edge?innerHeight*.43:clamp((1-pos.y)*innerHeight*.5-36,innerHeight<510?85:117,innerHeight*.55))+"px";
+    const px=edge?(sign<0?60:SkyScreen.width-60):clamp((pos.x+1)*SkyScreen.width*.5,60,SkyScreen.width-60);
+    el.style.left=px+"px";el.style.top=(edge?SkyScreen.height*.43:clamp((1-pos.y)*SkyScreen.height*.5-36,SkyScreen.height<510?85:117,SkyScreen.height*.55))+"px";
     el.textContent=(edge&&sign<0?"‹ ":"")+label+"  "+Math.ceil(distance(pt))+"m"+(edge&&sign>0?" ›":"");
   }
   $("#message").classList.toggle("visible",age<noticeTill);
@@ -162,7 +162,7 @@
  const follow=new THREE.Vector3();
  function view(dt){
    const dx=Math.sin(yaw),dz=Math.cos(yaw);
-   let dist=innerWidth<innerHeight?4.91:4.68;
+   let dist=4.68;
    for(const [x,z,r] of W.obstacles){
      const f=(x-p.x)*dx+(z-p.z)*dz,l=Math.abs((x-p.x)*dz-(z-p.z)*dx);
      if(f>0&&l<r+.28)dist=Math.min(dist,Math.max(1.34,f-r-.34));
@@ -481,7 +481,7 @@
    $("#vol").oninput=e=>{settings.mute=false;settings.volume=Number(e.target.value);soundSettings()};
    $("#music").onchange=e=>{settings.music=e.target.checked;soundSettings()};
    $("#home").onclick=()=>{
-    party.leave();close();active=false;cancelAnimationFrame(frameId);A.stop();title();$("#playfield").hidden=true;$("#cover").hidden=false;stand?.show();
+    party.leave();close();active=false;SkyScreen.leave();cancelAnimationFrame(frameId);A.stop();title();$("#playfield").hidden=true;$("#cover").hidden=false;stand?.show();
    };
    $("#center").onclick=()=>{yaw=H.root.rotation.y;pitch=.093;close()};
    $("#continue").onclick=close;
@@ -521,6 +521,7 @@
  }
  let joinNow=false;
  $("#tide").onclick=$("#crew").onclick=$("#mist").onclick=$("#play").onclick=e=>{
+   SkyScreen.enter();
    const id=e.currentTarget.id,c=zone(surface(S.x,S.z).id);
    joinNow=id==="crew";startOther=id==="tide"?(c===2?0:2):id==="mist"?(c===1?0:1):-1;
    $$(".entrybuttons button").forEach(b=>b.disabled=true);
@@ -554,13 +555,13 @@
  addEventListener("keyup",e=>delete keys[e.code]);
  const canvas=$("#world"),pad=$("#stick");
  canvas.onpointerdown=e=>{
-   if(look)return;look={x:e.clientX,y:e.clientY,id:e.pointerId,start:e.timeStamp,travel:0};canvas.setPointerCapture(e.pointerId);
+   if(look)return;look={...SkyScreen.point(e),id:e.pointerId,start:e.timeStamp,travel:0};canvas.setPointerCapture(e.pointerId);
  };
  canvas.onpointermove=e=>{
    if(look?.id!==e.pointerId)return;
-   const x=e.clientX-look.x,y=e.clientY-look.y;
+   const p=SkyScreen.point(e),x=p.x-look.x,y=p.y-look.y;
    yaw-=x*(coarse?.0084:.005);pitch=clamp(pitch+y*.004,-.24,.98);
-   look.travel+=Math.abs(x)+Math.abs(y);look.x=e.clientX;look.y=e.clientY;
+   look.travel+=Math.abs(x)+Math.abs(y);look.x=p.x;look.y=p.y;
  };
  canvas.onpointerup=e=>{
    if(look?.id!==e.pointerId)return;
@@ -570,14 +571,14 @@
  canvas.onlostpointercapture=canvas.onpointercancel=()=>look=null;
  function joystick(e){
   if(thumb!==e.pointerId)return;
-  const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
-  const radius=r.width*.34,n=Math.max(radius,Math.hypot(x,y));
+  const r=pad.getBoundingClientRect(),{x,y}=SkyScreen.delta(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+  const radius=pad.offsetWidth*.34,n=Math.max(radius,Math.hypot(x,y));
   stick=[x/n,y/n];$("#knob").style.transform="translate("+stick[0]*radius+"px,"+stick[1]*radius+"px)";
  }
  pad.onpointerdown=e=>{thumb=e.pointerId;pad.setPointerCapture(thumb);joystick(e)};
  pad.onpointermove=joystick;
  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{if(e.pointerId===thumb){thumb=null;stick=[0,0];$("#knob").style.transform=""}};
- addEventListener("resize",()=>{if(active){W.resize();if(dialog)W.update(clock,fx,0)}});
+ addEventListener("sky:resize",()=>{clearMove();if(active){W.resize();view(0);if(dialog)W.update(clock,fx,0)}});
  addEventListener("blur",clearMove);
  document.addEventListener("visibilitychange",()=>{
    clearMove();if(!active)return;

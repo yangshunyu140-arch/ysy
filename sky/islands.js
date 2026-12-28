@@ -418,7 +418,7 @@ window.SkyWorld=(()=>{
   let quality=1,adaptive=1,frames=0,elapsed=0,nativeRatio=1;
   function resize(setting){
     if([0,1,2].includes(setting))quality=setting;
-    const w=innerWidth,h=innerHeight;
+    const w=SkyScreen.width,h=SkyScreen.height;
     const cap=[450000,low?865000:1900000,low?1610000:3200000][quality];
     frames=elapsed=0;adaptive=1;
     nativeRatio=Math.min(Math.max(devicePixelRatio,quality===2?1.3:1),[1,low?1.42:1.55,2][quality],Math.sqrt(cap/w/h));
@@ -430,7 +430,7 @@ window.SkyWorld=(()=>{
       renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
     }
     renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=true;
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?68:56;camera.updateProjectionMatrix();
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=56;camera.updateProjectionMatrix();
   }
   resize();return {scene,camera,update,resize,renderer,obstacles,flare,realm,coast};
  }

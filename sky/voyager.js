@@ -639,10 +639,10 @@ window.skyWardrobe=function(choice,select){
  });
  canvas.onwheel=e=>{if(inspecting&&Math.abs(e.deltaY)>3){e.preventDefault();focus(e.deltaY<0)}};
  canvas.ondblclick=()=>focus(!zoom);
- canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture(e.pointerId)};
- canvas.onpointermove=e=>{if(drag===null)return;desired+=(e.clientX-drag)*.016;drag=e.clientX};
+ canvas.onpointerdown=e=>{drag=SkyScreen.point(e).x;canvas.setPointerCapture(e.pointerId)};
+ canvas.onpointermove=e=>{if(drag===null)return;const x=SkyScreen.point(e).x;desired+=(x-drag)*.016;drag=x};
  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
- addEventListener("resize",size);
+ addEventListener("sky:resize",()=>{drag=null;size()});
  function show(){
    if(!renderer)renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"low-power"});
    size();if(!frame)frame=requestAnimationFrame(paint);

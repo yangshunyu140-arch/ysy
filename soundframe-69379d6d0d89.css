@@ -3514,7 +3514,7 @@ button.hero-caption:hover { background:#27233b; }
 .ag-stories .ag-sky{background-position:center,69% center}.ag-sky .ag-kicker{color:#ffe09a}
 .ag-sky .ag-bright{background:#ffdea2;color:#192c3e}.ag-install{font-size:13px;display:inline-block;color:#ffedcb;margin-left:10px;padding:10px 4px;text-shadow:0 1px 4px #1b2037}
 .sky-portable{margin:0;padding:0;border:0;width:100%;height:100%;max-width:100%;max-height:100%;background:#102538}
-.sky-portable iframe{display:block;border:0;width:100%;height:100%}.sky-portable button{position:absolute;left:14px;top:14px;color:white;background:#0d263dbf;padding:8px 12px;border:1px solid #fff4d388;border-radius:25px;font-size:12px}
+.sky-portable iframe{display:block;border:0;width:100%;height:100%}
 @media(max-width:820px){.ag-stories{grid-template-columns:1fr;gap:12px}.ag-stories .ag-hero{min-height:215px;padding:19px}.ag-stories .ag-hero p{font-size:13px;margin-bottom:13px}.ag-stories .ag-bright{font-size:14px;padding:12px 16px}}
 @media(max-width:640px){.arc-sky{margin-top:14px;padding:17px;display:block;background-position:70% 53%}.arc-sky strong{font-size:23px}.arc-sky b{display:inline-block;margin-top:10px;font-size:12px;padding:6px 14px}.arc-sky span span{font-size:12px}.ag-install{font-size:12px;margin-left:4px}}
 

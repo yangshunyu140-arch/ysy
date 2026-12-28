@@ -9,6 +9,7 @@
 <link rel="icon" href="crest.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="sky.css">
+<script defer src="landscape.js"></script>
 <script defer src="../vendor/three-160.min.js"></script>
 <script defer src="garden.js"></script>
 <script defer src="realm.js"></script>
@@ -48,7 +49,7 @@
   </div>
   <small id="status" role="status">戴上耳机，循声寻找天空城堡</small>
  </div>
- <footer><span>1–4 人探索　·　进度保存在本机</span><button type="button" id="install" class="webOnly">安装说明</button></footer>
+ <footer><span>1–4 人探索　·　进度保存在本机</span><div class="screen-actions"><button type="button" id="flip" hidden>翻转画面</button><button type="button" id="fullscreen" class="webOnly" hidden>全屏</button><button type="button" id="install" class="webOnly">安装说明</button></div></footer>
 </section>
 <div id="playfield" hidden>
  <canvas id="world" aria-label="天空城堡第三人称探索场景"></canvas>

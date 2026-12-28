@@ -226,7 +226,7 @@ window.skyParty=function({W,A,open,close,btn,notice,pulse,current,meet,pose}){
     model.animate(t,dt,elapsed<(joined?480:1780)?v:0,jump>.025,y-.13-jump,clamp(1-(ms-o.fx)/590,0,1));
     pos.copy(r.position);pos.y+=2.23;pos.project(W.camera);
     const hide=pos.z>1||pos.z<0||Math.abs(pos.x)>.99||Math.abs(pos.y)>.98;
-    o.label.hidden=hide;if(!hide)o.label.style.transform=`translate(${Math.round((1+pos.x)*innerWidth*.5)}px,${Math.round((1-pos.y)*innerHeight*.5)}px) translate(-50%,-100%)`;
+    o.label.hidden=hide;if(!hide)o.label.style.transform=`translate(${Math.round((1+pos.x)*SkyScreen.width*.5)}px,${Math.round((1-pos.y)*SkyScreen.height*.5)}px) translate(-50%,-100%)`;
    }
  }
  function signal(action){if(room&&performance.now()-lastFX>325){lastFX=performance.now();tell(action)}}

@@ -7652,21 +7652,17 @@ if (soundframeStandalone) {
     layer.className="sky-portable";
     const game=document.createElement("iframe");
     game.title="云上回声 · 鲸歌归航";
-    const back=document.createElement("button");
-    back.textContent="‹　返回声幕";
-    back.onclick=()=>layer.close();
-    layer.append(game,back);
+    layer.append(game);
     layer.onclose=()=>layer.remove();
     layer.oncancel=e=>{if(game.contentWindow?.skyBack?.())e.preventDefault()};
     document.body.appendChild(layer);
     game.srcdoc=window.SOUND_FRAME_SKY;
     layer.showModal();
     game.onload=()=>{
-      const title=game.contentDocument.querySelector("#cover");
-      if(!title)return;
-      const check=()=>{back.hidden=title.hidden};
-      new MutationObserver(check).observe(title,{attributes:true,attributeFilter:["hidden"]});
-      check();
+      const back=game.contentDocument.querySelector("#cover .return");
+      if(!back)return;
+      back.classList.remove("webOnly");back.textContent="‹　返回声幕";
+      back.onclick=e=>{e.preventDefault();layer.close()};
     };
   });
 }
