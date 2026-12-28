@@ -6,18 +6,21 @@ window.SkyWorld=(()=>{
   {x:0,z:21,y:0,r:12,name:"风起台"},{x:0,z:-5,y:1.65,r:11,name:"引星庭"},
   {x:-26,z:-5,y:3.1,r:10,name:"落樱花庭"},{x:26,z:-5,y:3.1,r:10,name:"回音水廊"},
   {x:0,z:-35,y:4.9,r:15.2,name:"天穹城堡"},
-  {x:512,z:21,y:3,r:12,name:"听风渡"},{x:512,z:-11,y:5.65,r:12,name:"悬鼓台"},{x:512,z:-47,y:10.2,r:16,name:"照月寺"}
+  {x:512,z:21,y:3,r:12,name:"听风渡"},{x:512,z:-11,y:5.65,r:12,name:"悬鼓台"},{x:512,z:-47,y:10.2,r:16,name:"照月寺"},
+  {x:1024,z:21,y:1.6,r:13,name:"旋贝滩"},{x:1024,z:-11,y:3.55,r:12,name:"风帆礁"},{x:1024,z:-47,y:6.4,r:16,name:"白昼塔"}
  ];
- const links=[[0,1],[1,2],[1,3],[1,4],[5,6],[6,7]].map(([a,b])=>{
+ const links=[[0,1],[1,2],[1,3],[1,4],[5,6],[6,7],[8,9],[9,10]].map(([a,b])=>{
   const p=lands[a],q=lands[b],len=Math.hypot(q.x-p.x,q.z-p.z),x=(q.x-p.x)/len,z=(q.z-p.z)/len;
   return {x:p.x+x*(p.r-1),z:p.z+z*(p.r-1),dx:x,dz:z,length:len-p.r-q.r+2,y:p.y,rise:q.y-p.y,a,b};
  });
  const markers=[
    [0,19,"风起钟"],[-26,-7.5,"花之琴"],[26,.5,"听潮台"],[0,-24.7,"天穹门"],[0,-36,"星穹大钟"],
    [21.5,-9,"西侧水晶"],[26,-11.5,"北侧水晶"],[30.5,-9,"东侧水晶"],
-   [512,18,"三方风铃"],[512,-12,"悬岩大鼓"],[512,-49,"归月古琴"]
+   [512,18,"三方风铃"],[512,-12,"悬岩大鼓"],[512,-49,"归月古琴"],
+   [1024,23,"引潮螺"],[1024,-12,"风琴阵"],[1024,-46,"归航之灯"],
+   [1018,17,"西岸海螺"],[1024,14,"北岸海螺"],[1030,17,"东岸海螺"]
  ];
- const shards=[[0,25],[0,22],[7.6,17],[-6,-5.5],[-32,-3],[-22,-11],[32,-2],[22,-10],[6,-38],[517.4,22],[504,17],[506,-7],[518,-15],[502,-45],[521,-52]];
+ const shards=[[0,25],[0,22],[7.6,17],[-6,-5.5],[-32,-3],[-22,-11],[32,-2],[22,-10],[6,-38],[517.4,22],[504,17],[506,-7],[518,-15],[502,-45],[521,-52],[1024,27],[1016,23],[1031,19],[1017,-8],[1032,-14],[1016,-42],[1033,-48],[1021,-54]];
  function surface(x,z){
   for(const b of links){
    const dx=x-b.x,dz=z-b.z,d=dx*b.dx+dz*b.dz,l=dx*b.dz-dz*b.dx;
@@ -27,7 +30,7 @@ window.SkyWorld=(()=>{
   for(let id=0;id<lands.length;id++){
     const p=lands[id],dx=Math.abs(x-p.x),dz=Math.abs(z-p.z);
     if(Math.hypot(dx,dz)<p.r-.19){
-      const walk=([0,1,4,5,6,7].includes(id)&&dx<1.83)||(id>=1&&id<=3&&dz<1.85);
+      const walk=([0,1,4,5,6,7,8,9,10].includes(id)&&dx<1.83)||(id>=1&&id<=3&&dz<1.85);
       const court=Math.hypot(dx,dz)<3.56;
       return {id,y:p.y,stone:walk||court,top:court?.10:walk?.03:0};
     }
@@ -63,7 +66,7 @@ window.SkyWorld=(()=>{
   let moving=null;const bells=[];
   const m=new T.Object3D(),white=0xfff1d5,sand=0xd7b881,gold=0xf8b959,blue=0x156380,ink=0x213e59;
   function batch(kind,x,y,z,w,h,l,color,mat="plain",rx=0,ry=0,rz=0){
-   const key=kind+"-"+mat+(x>280?"-moon":"-sun")+(moving?("-"+moving.id):"");
+   const key=kind+"-"+mat+(x>780?"-sea":x>280?"-moon":"-sun")+(moving?("-"+moving.id):"");
    if(!groups[key])groups[key]={kind,mat,parent:moving||scene,items:[]};
    m.position.set(x,y,z);if(moving)m.position.sub(moving.position);m.scale.set(w,h,l);
    if(rx?.isQuaternion)m.quaternion.copy(rx);else m.rotation.set(rx,ry,rz,"YXZ");
@@ -168,7 +171,7 @@ window.SkyWorld=(()=>{
   }
   function island(x,y,z,r,near){
     cy(x,y-.57,z,r,1.03,0xa4a6a5,near?"drum":"pillar","rock");
-    cy(x,y-.105,z,r,.19,near?0xafda61:0xa8be73,"drum","lawn");
+    cy(x,y-.105,z,r,.19,x>780?0xb3fcdf:near?0xafda61:0xa8be73,"drum","lawn");
     batch("spire",x,y-r*1.12,z,r*1.04,r*1.95,r*1.04,0x888786,"rock",pi);
     const n=near?35:15;
     for(let i=0;i<n;i++){
@@ -183,12 +186,12 @@ window.SkyWorld=(()=>{
     const {x,y,z,r}=p;island(x,y,z,r,true);
     if(i!==2)falls(x+r*.65,y-.24,z+r*.8,1.65);
     const path=(w,l,py=0)=>box(x,y-.028+py,z,w,.109,l,0xeddfbe,0,"tile");
-    if([0,1,4,5,6,7].includes(i))path(3.66,r*2-.35);
+    if([0,1,4,5,6,7,8,9,10].includes(i))path(3.66,r*2-.35);
     if([1,2,3].includes(i))path(r*2-.35,3.69,.003);
     cy(x,y+.026,z,3.66,.07,0xd7bc83,"drum");cy(x,y+.071,z,3.48,.05,0xf4ecdc,"drum","court");
     for(const size of [1.55,2.85,3.4])ring(x,y+.103,z,size,gold);
     for(let j=0;j<16;j++){let a=tau*j/16;box(x+Math.sin(a)*2.23,y+.109,z+Math.cos(a)*2.23,.135,.018,.77,sand,a)}
-    for(let j=0;j<(low?126:298);j++){
+    for(let j=0;j<(i>=8?(low?60:126):low?126:298);j++){
       const a=rnd()*tau,l=(.31+.69*Math.sqrt(rnd()))*r,dx=Math.sin(a)*l,dz=Math.cos(a)*l;
       if(Math.abs(dx)<2.28||i!==0&&Math.abs(dz)<2.28)continue;
       if(j%3!==1)batch("plane",x+dx,y+.19,z+dz,1.54,.61+rnd()*.44,1,0xe4f4dd,"arbor",-.08,a,0);
@@ -308,6 +311,7 @@ window.SkyWorld=(()=>{
     }
   });
   const realm=makeRealm({T,scene,sky,sun,rim,renderer,low,garden,mats,geo,lands,markers,obstacles,batch,box,cy,beam,ring,flare,V,load,surface});
+  const coast=makeCoast({T,scene,low,lands,markers,batch,box,cy,beam,ring,flare,V,obstacles,garden});
   build();
   const gate=new T.Group();gate.position.set(0,4.9,-26.32);scene.add(gate);
   for(const j of [-1,1]){
@@ -378,7 +382,7 @@ window.SkyWorld=(()=>{
   }
   let openness=0;
   function update(t,state,dt){
-    garden.time.value=t;realm.update(t,camera,state,dt);
+    garden.time.value=t;realm.update(t,camera,state,dt);coast.update(t,camera,state);
     ringEffect(t,state);
     openness+=(Number(state.open)-openness)*Math.min(1,dt*4);
     gate.children.forEach((g,i)=>g.rotation.y=(i?1:-1)*1.48*openness);
@@ -399,14 +403,26 @@ window.SkyWorld=(()=>{
       b.children.forEach((w,j)=>w.rotation.z=(j?1:-1)*(.29+.44*Math.sin(t*3.7+i)));
     });
     pollen.position.set(Math.sin(t*.21)*3,Math.cos(t*.34)*1.25,Math.sin(t*.54));
+    // In balanced mobile mode, long samples and hysteresis avoid quality changes during a cut.
+    if(low&&quality===1&&dt>0){
+      frames++;elapsed+=dt;
+      if(frames>=96){
+        const rate=frames/elapsed,prior=adaptive;frames=elapsed=0;
+        if(rate<26)adaptive=Math.max(.68,adaptive-.16);
+        else if(rate>52)adaptive=Math.min(1,adaptive+.08);
+        if(prior!==adaptive)renderer.setPixelRatio(nativeRatio*adaptive);
+      }
+    }
     sky.position.copy(camera.position);renderer.render(scene,camera);
   }
-  let quality=1;
+  let quality=1,adaptive=1,frames=0,elapsed=0,nativeRatio=1;
   function resize(setting){
     if([0,1,2].includes(setting))quality=setting;
     const w=innerWidth,h=innerHeight;
     const cap=[450000,low?865000:1900000,low?1610000:3200000][quality];
-    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,quality===2?1.3:1),[1,low?1.42:1.55,2][quality],Math.sqrt(cap/w/h)));
+    frames=elapsed=0;adaptive=1;
+    nativeRatio=Math.min(Math.max(devicePixelRatio,quality===2?1.3:1),[1,low?1.42:1.55,2][quality],Math.sqrt(cap/w/h));
+    renderer.setPixelRatio(nativeRatio);
     const shadow=quality===2||quality===1&&!low;
     if(shadow&&!sun.castShadow){
       sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
@@ -416,7 +432,7 @@ window.SkyWorld=(()=>{
     renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=true;
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?68:56;camera.updateProjectionMatrix();
   }
-  resize();return {scene,camera,update,resize,renderer,obstacles,flare,realm};
+  resize();return {scene,camera,update,resize,renderer,obstacles,flare,realm,coast};
  }
  return {create,lands,links,markers,shards,surface,url};
 })();

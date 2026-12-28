@@ -1,5 +1,5 @@
 {
-  "version": "soundframe-0b1c3918ba4dcfd33c75-mobile",
+  "version": "soundframe-dc656b62173d887041b9-mobile",
   "assets": [
     "index.html",
     "assets/icon.svg",
@@ -639,6 +639,7 @@
     "sky/adventure.js",
     "sky/arrival.mp3",
     "sky/arrival.webp",
+    "sky/coast.js",
     "sky/crest-192.png",
     "sky/crest.png",
     "sky/echo.js",
@@ -648,14 +649,17 @@
     "sky/manifest.webmanifest",
     "sky/mist-trials.js",
     "sky/mist.mp3",
+    "sky/musicbox.js",
     "sky/pack.json",
+    "sky/party.js",
     "sky/realm.js",
     "sky/sky.css",
     "sky/sky.webp",
     "sky/sw.js",
+    "sky/tide.mp3",
     "sky/voyager.js",
     "vendor/three-160.min.js",
     "soundframe-5ba0d6f24c8c.css",
-    "soundframe-0d647b99befb.js"
+    "soundframe-d80fecf776e5.js"
   ]
 }

@@ -4,49 +4,61 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#142942">
-<meta name="description" content="云上回声 · 天空城堡。探索云海上的八座浮岛，听声寻路，亲手敲响沉睡的星钟。">
-<title>云上回声 · 天空城堡与雾海听灯 | 声幕</title>
+<meta name="description" content="云上回声 · 天空城堡。探索云海上的十一座浮岛，听声寻路，亲手敲响沉睡的星钟。">
+<title>云上回声 · 鲸歌归航 · 四人同行 | 声幕</title>
 <link rel="icon" href="crest.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="sky.css">
 <script defer src="../vendor/three-160.min.js"></script>
 <script defer src="garden.js"></script>
 <script defer src="realm.js"></script>
+<script defer src="coast.js"></script>
 <script defer src="islands.js"></script>
 <script defer src="voyager.js"></script>
 <script defer src="echo.js"></script>
 <script defer src="mist-trials.js"></script>
+<script defer src="musicbox.js"></script>
+<script defer src="party.js"></script>
 <script defer src="adventure.js"></script>
 </head>
 <body>
 <main id="app">
 <section id="cover">
  <a class="webOnly return" href="../index.html#arcade">‹　返回音乐游乐场</a>
+ <section id="atelier"><canvas id="hero" aria-label="拖动旋转汐音"></canvas>
+  <div id="looks"><span>汐音</span><div id="colors"></div><button type="button" id="zoom" title="查看近景">近景</button></div>
+ </section>
  <div class="opening">
   <div class="crest" aria-hidden="true"><i></i><i></i><b>✦</b></div>
-  <p class="overline">声 幕　·　声 音 冒 险</p>
+  <p class="overline">声 幕　·　声 音 冒 险　Ⅲ</p>
   <h1>云上回声</h1>
-  <h2><i></i>天空城堡　·　雾海听灯<i></i></h2>
-  <p>有一座城，靠钟声悬在云上。<br>今晨，最后一口钟也沉默了。</p>
+  <h2><i></i>鲸 歌 归 航<i></i></h2>
+  <p>跟随汐音越过浮岛与雾海，<br>在白昼塔点一盏灯，接小鲸回家。</p>
   <div class="entrybuttons">
     <button id="play" class="gilt" type="button">踏上旅程　✦</button>
     <button id="mist" class="ghost" type="button">☾　雾海听灯</button>
+    <button id="tide" class="ghost" type="button">鲸歌归航</button>
+    <button id="crew" class="ghost" type="button">组队探索</button>
     <a id="apk" class="webOnly ghost" href="https://soundframe-studio.yangshunyu140.chatgpt.site/downloads/Echo-Sky.apk" download="Echo-Sky.apk">↓　安卓安装包</a>
   </div>
   <small id="status" role="status">戴上耳机，循声寻找天空城堡</small>
  </div>
- <footer><span>单人探索　·　进度保存在本机</span><button type="button" id="install" class="webOnly">安装说明</button></footer>
+ <footer><span>1–4 人探索　·　进度保存在本机</span><button type="button" id="install" class="webOnly">安装说明</button></footer>
 </section>
 <div id="playfield" hidden>
  <canvas id="world" aria-label="天空城堡第三人称探索场景"></canvas>
  <button id="skipScene" hidden>跳过　›</button>
  <button id="quest" class="hud" aria-label="任务与地图"><span id="zone"></span><strong id="objective"></strong><small id="hint"></small></button>
  <aside id="tools">
+  <button id="party" title="组队探索 P" aria-label="组队探索"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M15 5a3.4 3.4 0 0 1 0 6.5m2 2q5 1 5 6"/></svg><small hidden></small></button>
   <button id="map" title="浮岛地图 M" aria-label="浮岛地图"><svg viewBox="0 0 24 24"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg></button>
   <button id="sound" title="声音" aria-label="开关声音"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zm13-1q5 4 0 8m3-11q7 7 0 14"/></svg></button>
   <button id="pause" aria-label="暂停与设置" title="暂停"><svg viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="3"/></svg></button>
  </aside>
  <span id="feathers" class="hud"></span>
+ <button id="gift" class="hud" type="button" aria-label="八音盒 B"><i>♫</i> <span>领取八音盒</span></button>
+ <button id="angelName" hidden type="button">♬　乐符天使 · 铃羽</button>
+ <div id="peers"></div>
  <span id="direction"></span>
  <div id="floater"></div>
  <div id="message" role="status"></div>

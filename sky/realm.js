@@ -27,7 +27,14 @@ window.makeRealm=function(env){
      vec3 bgColor=texture2D(bg,coord+vec2(.00033*t,0.)).rgb;
      vec3 day=bgColor*vec3(1.05,1.015,1.05);
      vec3 color=day;
-     if(night>.01){
+     if(night>1.5){
+       float y=smoothstep(-.08,.6,dir.y),h=dot(bgColor,vec3(.22,.68,.1));
+       color=mix(vec3(1.,.57,.37),vec3(.018,.32,.61),y);
+       color=mix(color,vec3(1.,.82,.69),clamp((h-.25)*1.9,0.,.88));
+       float sun=length(dir-normalize(vec3(.38,.268,-1.)));
+       color+=vec3(1.,.48,.12)*(.85*exp(-sun*5.)+.46*exp(-sun*12.));
+       color+=vec3(1.,.99,.88)*(1.-smoothstep(.072,.076,sun));
+     }else if(night>.01){
        float l=dot(bgColor,vec3(.2126,.7152,.0722));
        vec3 nightColor=mix(vec3(.045,.22,.32),vec3(.002,.009,.063),smoothstep(-.14,.49,dir.y));
        color=nightColor+vec3(.055,.077,.145)*l;
@@ -303,8 +310,8 @@ window.makeRealm=function(env){
 
  let isNight=null;
  const torch=new T.PointLight(0xffbf79,0,8,1.6);scene.add(torch);
- function climate(night){
-  isNight=night;phase.value=night?1:0;
+ function climate(night,sea){
+  isNight=sea?2:night?1:0;phase.value=isNight;
   scene.fog.color.set(night?0x245779:0xd1e5ea);scene.fog.density=night?.0137:.0104;
   sun.position.set(night?487:-31,52,night?-29:22);sun.target.position.set(night?512:0,0,night?-12:-5);
   sun.color.set(night?0x92cdff:0xffe4ba);sun.intensity=night?1.56:2.08;
@@ -316,14 +323,21 @@ window.makeRealm=function(env){
   for(const k of ["bloom","pine","arbor","wild"])mats[k].color.set(night?0x788abc:0xfff5ef);
   mats.lawn.emissive.set(night?0x071321:0x1c3b1e);
   cloudMat.color.set(night?0x5885b8:0xfff7f4);
+  if(sea){
+   scene.fog.color.set(0xffd9b8);scene.fog.density=.0093;
+   sun.position.set(999,52,18);sun.target.position.set(1024,2,-12);
+   rim.position.set(1044,21,-35);rim.target.position.set(1024,3,0);rim.target.updateMatrixWorld();
+   hemi.color.set(0xfff1de);hemi.groundColor.set(0x71edf4);
+   sun.color.set(0xffdea9);sun.intensity=2.05;
+  }
   renderer.shadowMap.needsUpdate=true;
   torch.intensity=night?2.35:0;
   petals.visible=!night;fly.visible=night;
  }
  const wrap=(u,w)=>u-w*Math.floor(u/w);
  function update(t,camera,state,dt){
-   const p=camera.position,night=p.x>260;
-   if(isNight!==night)climate(night);
+   const p=camera.position,sea=p.x>780,night=!sea&&p.x>260;
+   if(isNight!==(sea?2:night?1:0))climate(night,sea);
    const focus=camera.getWorldDirection(new T.Vector3()).multiplyScalar(4.9).add(p);
    torch.position.set(focus.x+1.45,focus.y+1.14,focus.z+1.3);
    const inst=night?fly:petals;
@@ -335,7 +349,7 @@ window.makeRealm=function(env){
     matrix.scale.setScalar(night?.65+.5*sway:.62+.4*Math.sin(a));matrix.updateMatrix();inst.setMatrixAt(i,matrix.matrix);
    }
    inst.instanceMatrix.needsUpdate=true;
-   clouds.forEach(({mesh,x},i)=>{mesh.position.x=(night?512:0)+x+Math.sin(t*.042+i)*5});
+   clouds.forEach(({mesh,x},i)=>{mesh.position.x=(sea?1024:night?512:0)+x+Math.sin(t*.042+i)*5});
    if(night){
     focusLights.forEach((o,i)=>{o.material.opacity=(i<(state.moon||0)?.97:.52)+.17*Math.sin(t*2+i);o.material.color.set(i<(state.moon||0)?0x9affda:0xff9f42)});
     moonFire.forEach(({mesh,y},i)=>{mesh.position.y=y+.16*Math.sin(t+i);mesh.material.opacity=.63+.28*Math.cos(t+i)});

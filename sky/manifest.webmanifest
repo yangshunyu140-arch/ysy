@@ -1,5 +1,5 @@
 {
- "name":"云上回声 · 雾海听灯","short_name":"云上回声","start_url":"./index.html","scope":"./","display":"fullscreen","orientation":"any",
+ "name":"云上回声 · 鲸歌归航","short_name":"云上回声","start_url":"./index.html","scope":"./","display":"fullscreen","orientation":"any",
  "theme_color":"#142942","background_color":"#0e2338","lang":"zh-CN",
  "icons":[{"src":"crest.png","type":"image/png","sizes":"512x512"},{"src":"crest-192.png","type":"image/png","sizes":"192x192"}]
 }

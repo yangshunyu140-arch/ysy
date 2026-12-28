@@ -146,3 +146,139 @@ h1{font-size:clamp(56px,6.4vw,114px);line-height:1.23;letter-spacing:.07em;color
  #panel.mapview #cross{order:3;flex-basis:76%}
 }
 @media(max-height:640px) and (orientation:portrait){.opening h2+p{display:none}.opening h1{font-size:38px}.entrybuttons #apk{min-height:24px}#cover{background-size:cover,cover,auto 69%,auto}}
+
+/* Chapter III · character turntable, relay and island instruments */
+#cover{background-position:center,center,60% center}
+.opening,.return,#cover footer{z-index:1}
+.opening{max-width:50vw;pointer-events:none}
+.opening a,.opening button{pointer-events:auto}
+#atelier{position:absolute;inset:8% 4% 10% auto;width:43%;display:grid;grid-template-rows:minmax(0,1fr) max-content;justify-items:center}
+#hero{width:100%;height:100%;display:block;touch-action:none;cursor:grab;filter:drop-shadow(0 6px 9px #03294760)}
+#hero:active{cursor:grabbing}
+#looks,#colors{display:flex;align-items:center;gap:11px}
+#looks{background:#092439d9;border:var(--line);padding:9px 16px;border-radius:24px;font-size:13px;box-shadow:0 4px 16px #06132229}
+#looks span{font-family:var(--serif);letter-spacing:.04em;color:#fff0c1}
+#colors button{width:20px;height:20px;border-radius:50%;border:2px solid #0e2f45;background:var(--tone);outline:1px solid #ffffff38}
+#colors button[aria-pressed=true]{outline:2px solid #ffe3a4}
+#zoom{padding-left:12px;border-left:var(--line);color:#ffe3a4}
+#cover .entrybuttons{max-width:403px;display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#cover .entrybuttons>*{padding:11px 19px;min-height:46px;width:100%;max-width:none;white-space:nowrap}
+#cover #tide{background:linear-gradient(120deg,#14788d,#0f425e);border-color:#8dece5}
+#cover #apk{grid-column:1/-1;background:none;border:0;min-height:32px;font-size:13px;padding:4px}
+#cover #status{margin-top:10px}
+#party{position:relative}
+#party small{position:absolute;bottom:-6px;background:#ffc968;color:#18273b;font:700 10px sans-serif;padding:2px 5px;border-radius:8px}
+#peers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#peers span{position:absolute;top:0;left:0;background:#0a2539d9;padding:4px 10px;border-radius:16px;font-size:12px;border:var(--line)}
+#panel.party{width:min(490px,95%);padding:25px 24px 22px}
+#panel.party #modalTitle{user-select:text;-webkit-user-select:text;letter-spacing:.1em;margin-bottom:12px}
+#panel.party small{font-size:12px;color:#a9c8db;line-height:1.75}
+#panel.party #conn,#panel.party #partyNote{font-size:13px;color:#ffdda0;min-height:20px;margin:7px 0}
+.joinrow{display:flex;gap:8px;align-items:center;margin-top:17px}
+#panel input#invitation{width:0;flex:1;min-width:0;flex-basis:0;background:#00172577;border-radius:23px;outline-color:var(--gold);border:var(--line);text-align:center;text-transform:uppercase;font:16px system-ui;user-select:text;color:#ffeabd;height:42px}
+#roster,#tones,#tunePath{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#roster button,#tones button,#tunePath b{background:#52707938;border:var(--line);padding:8px 14px;border-radius:11px;font-size:13px}
+#roster button:disabled{opacity:.7}
+#tones button{display:flex;align-items:center;gap:5px;background:linear-gradient(#2f728b,#113c51);font-size:18px}
+.relay{border-block:var(--line);margin:14px 0;padding:12px 0 0}
+.relay>small{display:block;margin:5px}
+#tunePath b{padding:6px 0;flex:1;max-width:35px}
+#tunePath .next{background:#ffe295;color:#233446}
+#tunePath .done{background:#138e86}
+#turn{color:#afeeee;font-size:14px;margin:10px 0}
+#panel #beacon{border-radius:50%;position:relative;width:88px;height:88px;min-height:0;display:grid;place-content:center;margin:41px auto;background:#066375;font-size:34px;box-shadow:0 0 0 3px #ffe390,0 0 28px #f6be49a8}
+#beacon i{position:absolute;inset:0;border:3px solid #8afffe;border-radius:50%;opacity:0}
+#panel.mapview .options{gap:6px}#panel.mapview .options button{padding-inline:11px;font-size:13px}
+@media(max-width:800px),(max-height:590px){
+ #cover .entrybuttons{gap:6px;max-width:338px}#cover .entrybuttons>*{min-height:39px;padding:8px 14px;font-size:14px}
+ #looks{font-size:12px;padding:7px 12px}#colors,#looks{gap:8px}#colors button{width:18px;height:18px}
+ #cover .crest{display:none}.opening h2+p{line-height:1.55;margin:0 0 12px}
+}
+@media(orientation:portrait){
+ #cover{background:linear-gradient(0deg,#071a32 1%,#0a304bee 38%,#0e324a03 63%),var(--art) 56% top/auto 64% no-repeat,#092740}
+ #atelier{width:100%;inset:2% 0 45%;z-index:1}
+ .opening{max-width:100vw;margin:0 0 max(53px,7vh)}
+ #cover .opening .overline,#cover .opening h2+p{display:none}
+ #cover .opening h2{margin:3px auto 16px}
+ #cover .entrybuttons{margin:auto;width:94%;max-width:381px}
+ #cover .opening h1{font-size:clamp(35px,5.9vh,61px)}
+ #cover .entrybuttons>*{min-height:42px}
+ #cover #status{font-size:11px;margin-top:5px}
+ #cover .return{z-index:2;font-size:11px;padding:7px 11px}
+ #cover footer{font-size:11px}
+}
+@media(orientation:portrait) and (max-height:730px){
+ #atelier{bottom:48%;top:1%}
+ #cover .opening{margin-bottom:44px}#cover .opening h1{font-size:32px}#cover .opening h2{margin:3px auto 7px}
+ #cover .entrybuttons>*{min-height:36px;padding:5px 9px}#cover #apk{min-height:23px}
+}
+@media(max-width:374px){
+ #tools button{width:30px;height:30px}#tools{gap:3px}
+ #quest{max-width:52vw;font-size:10px;padding:6px 8px}#hint{font-size:10px}
+ #panel.party{padding:24px 12px 14px}#tones button{padding:9px}
+ #cover .return{left:6px;top:8px}
+}
+@media(orientation:landscape) and (max-height:540px){
+ #atelier{inset:3% 5% 9% auto;width:42%}
+ #cover .opening{margin-top:22px}
+ #cover .opening h2+p,#cover .overline{display:none}
+ #cover #apk{min-height:18px}#cover #status{font-size:10px;margin-top:1px}
+ #cover .return{font-size:11px;padding:6px 11px}
+ #panel.mapview #cross{order:0;flex-basis:auto}#panel.mapview .options button{width:47%;padding:4px;font-size:12px}
+ #panel.mapview .chart{grid-row:1/6}#panel.mapview .options{gap:5px}
+}
+@media(orientation:landscape) and (max-height:370px){
+ #cover .opening h2{display:none}#cover .opening h1{font-size:31px;margin-bottom:9px}
+ #cover .entrybuttons>*{min-height:34px;padding:4px 8px}
+}
+
+/* Lingyu and the tide music box */
+#gift,#angelName{position:absolute;display:flex;align-items:center;gap:6px;background:#0d273dd9;border-radius:24px;border:1px solid #ffdb8fce;padding:6px 13px;font-size:13px;letter-spacing:.04em;color:#ffe7b7;box-shadow:inset 0 0 0 2px #f2c87610,0 4px 18px #06192837}
+#gift{left:var(--left);top:calc(var(--top) + 98px);z-index:1}
+#gift i{font:20px var(--serif);color:#ffde87}
+#gift.obtained{border-color:#aff8e77a;color:#d9fff5}
+#angelName{transform:translate(-50%,-85%);white-space:nowrap;letter-spacing:0;padding:4px 10px;font-size:12px;max-width:98%}
+.cutscene :is(#gift,#angelName,#peers){display:none}
+#panel.angel{width:395px}
+.jewelBox{margin:74px auto 24px;position:relative;isolation:isolate;width:111px;height:57px;color:#ffebbc;background:repeating-linear-gradient(95deg,#ffefbc1c 1px,transparent 1.5px 9px),linear-gradient(150deg,#20969f,#143055);border:3px solid #ebbb6f;box-shadow:0 0 42px #82ead973,inset 0 0 0 3px #123448,inset 0 0 0 4px #ffe98a;border-radius:6px 6px 13px 13px;line-height:51px;font-size:29px;text-shadow:0 0 11px #ffae20}
+.jewelBox i{position:absolute;bottom:100%;left:-4px;width:113px;height:53px;border:4px double #ffda96;border-radius:32px 32px 4px 4px;transform:perspective(200px) rotateX(-17deg);background:radial-gradient(circle,#3ac9ce,#175174);font:34px/42px var(--serif)}
+#panel.box{width:min(635px,96vw);padding:21px 25px;--pale:#ffe5ad}
+#panel.box .overline{font-size:11px;margin-bottom:6px}
+#panel .mb-row,#panel .mb-top{display:flex;align-items:center;justify-content:center;gap:8px}
+#panel.box button:not(#closeDialog):not(.ivory):not(.sharp),#panel.box select{min-width:0;cursor:pointer;font-size:14px;border-radius:20px;padding:7px 13px;white-space:nowrap;border:var(--line);background:#31587087;color:#ffedc8}
+#panel.box select{max-width:245px;flex:1;background-color:#183f55}
+#panel.box button[aria-pressed=true],#panel.box .capturing{background:#a24d44!important;color:white!important}
+#panel #boxMsg{margin:8px 0 12px;line-height:1.5;min-height:19px;color:#f9deac;font-size:12px}
+#musicIcon{display:block;font-size:23px;color:var(--pale);margin-left:auto}
+.mb-top{margin:12px auto;color:#ffedc8;font-size:14px}
+#boxKeys{position:relative;display:flex;gap:3px;height:clamp(114px,24vh,197px);margin:12px 0 19px;isolation:isolate;touch-action:none}
+#boxKeys button{border-radius:5px 5px 10px 10px;font:600 19px/1.3 var(--serif);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;padding:5px 2px 8px;touch-action:none}
+#boxKeys button>*{pointer-events:none}
+#boxKeys small{font:12px system-ui;opacity:.7}
+#boxKeys .ivory{flex:1;min-width:0;background:linear-gradient(#c7c5ae,#ffefcc 19%,#fffdf0 97%);color:#224c62;box-shadow:0 5px #b69864}
+#boxKeys .sharp{position:absolute;top:0;transform:translateX(-50%);background:linear-gradient(#07162b,#2e5169);height:57%;width:7.4%;font-size:13px;box-shadow:0 5px #051730,1px 5px 8px #1237;color:#fff4da}
+#boxKeys button:active{background:#ffd780}
+.boxTracks{border-top:var(--line);padding-top:11px}
+.boxTracks b{color:var(--pale);font:16px var(--serif)}
+.boxTracks audio{display:block;margin:10px auto;width:100%;height:37px}
+.boxTracks small{color:#a7c5d6;font-size:11px}
+@media(max-width:650px),(max-height:530px){
+ #gift{top:calc(var(--top) + 72px);font-size:11px;padding:4px 9px}#gift i{font-size:16px}
+ #angelName{font-size:10px;padding:4px 7px}
+ #panel.box{padding:18px 12px}
+ #panel.box button:not(#closeDialog):not(.ivory):not(.sharp),#panel.box select{padding:8px 9px;font-size:12px}
+ #panel .mb-row,#panel .mb-top{gap:5px;font-size:12px}
+ #boxKeys{gap:2px}
+ #boxKeys .sharp{font-size:11px;width:8.7%}
+ #boxKeys small{font-size:10px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #panel.box{width:min(96vw,900px);display:grid;grid-template-columns:62% 36%;column-gap:2%;align-content:center;padding:15px 18px}
+ #panel.box .overline,#panel.box h2{display:none}
+ #panel.box .mb-top{margin:2px 0}
+ #boxKeys{margin:6px 0 13px;height:clamp(90px,36vh,152px)}
+ #panel.box .boxTracks{border:0;grid-row:1/5;grid-column:2;align-self:center;margin-top:12px}
+ .boxTracks .mb-row{flex-wrap:wrap}.boxTracks #pickFile{width:95%}
+ #panel #boxMsg{margin-bottom:0}
+}
+@media(max-height:380px){.jewelBox{margin:49px auto 12px;transform:scale(.77)}}
