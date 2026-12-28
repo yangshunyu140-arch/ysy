@@ -105,7 +105,9 @@ window.SkyWorld=(()=>{
   function tree(x,y,z,h,pink=true,solid=true){
    if(solid){obstacles.push([x,z,h*.072]);shade(x,y,z,h*.33)}
    const trunk=0xfce4d7,b=V(x+.07*h,y+.56*h,z);
-   beam(V(x,y,z),b,.062*h,trunk,"cap","bark");
+   const ankle=V(x-.024*h,y+.145*h,z+.018*h);
+   beam(V(x,y-.023*h,z),ankle,.081*h,trunk,"cap","bark");
+   beam(ankle.clone().add(V(0,-h*.028,0)),b,.056*h,trunk,"cap","bark");
    const treeRng=SkyArt.rng((Math.abs(3421*x+z*106)|0)+123);
    for(let i=0;i<6;i++){
     const a=i*2.399,r=i===0?.06:.23+rnd()*.16;
@@ -121,7 +123,19 @@ window.SkyWorld=(()=>{
      const size=h*(.3+.23*rr()),color=v.y>t.y?0xfffef5:0xe0becb;
      batch("plane",v.x,v.y,v.z,size,size*.694,1,color,pink?"bloom":"pine",-.3-rr()*.75,.78*k+a,(rr()-.5)*.67);
     }
-    if(solid&&i%2===0){
+    if(solid&&pink){
+       const leaf=SkyArt.rng(Math.abs(177*i+z*211+x*188)|0);
+       for(let n=0;n<(low?2:4);n++){
+         const dx=h*(leaf()-.5)*.43,dz=h*(leaf()-.5)*.45;
+         const mid=t.clone().add(V(dx,-.058*h,dz)),end=mid.clone().add(V(dx*.48,-(.05+.178*leaf())*h,dz*.49));
+         beam(t,mid,.006*h,trunk,"rod","bark");beam(mid,end,.003*h,trunk,"rod","bark");
+         for(let m=0;m<3;m++){
+           const v=mid.clone().lerp(end,m*.48),size=h*(.225-.061*m);
+           batch("plane",v.x,v.y,v.z,size,.87*size,1,m===2?0xffeadd:0xefbbd4,"bloom",.05,leaf()*pi,.13*m);
+         }
+       }
+     }
+     if(solid&&i%2===0){
      const j2=V(x+h*.08,y+.22*h,z),base=V(x+h*.21*Math.cos(a),y-.05,z+h*.21*Math.sin(a));
      beam(base,j2,.04*h,trunk,"rod","bark");
     }
@@ -310,6 +324,90 @@ window.SkyWorld=(()=>{
       g.position.set(x,y+1.325,z);scene.add(g);crystals.push({g,y:g.position.y});
     }
   });
+  // Gilded strings, fluted stone, carved windows and wind chimes along the approach.
+  function approach(){
+   const random=SkyArt.rng(12528),paper=0xffedc4,mist=0x80fff4,bronze=0x89512f,teal=0x165575;
+   mats.gilt=new T.MeshStandardMaterial({metalness:.27,roughness:.27,emissive:0x2c1405});
+   const chain=(start,end,dip,count)=>{
+     let p=start;
+     for(let i=1;i<=count;i++){
+       const v=i/count,q=start.clone().lerp(end,v);q.y-=dip*4*v*(1-v);
+       beam(p,q,.013,0xfac47a,"rod","gilt");
+       if(i%2)batch("bud",q.x,q.y,q.z,.027,.036,.027,paper,"shine");
+       p=q;
+     }
+   };
+   for(const side of [-1,1]){
+     const x=3.68*side;
+     for(const z of [13.8,21.2,26.6]){
+       const h=z===13.8?4.2:2.1;
+       for(let i=0;i<10;i++){
+         const a=i*tau/10,dx=Math.sin(a),dz=Math.cos(a);
+         beam(V(x+.304*dx,.37,z+.304*dz),V(x+.229*dx,h*.865,z+.229*dz),.024,paper,"rod","plain");
+       }
+       for(const [f,r,width] of [[.043,.41,.053],[.173,.333,.075],[.81,.29,.044],[.922,.375,.103]]){
+         cy(x,h*f,z,r,width,teal,"drum");
+         for(const s of [-1,1])cy(x,h*f+width*.57*s,z,r*1.03,.016,gold,"drum","gilt");
+       }
+       for(const sign of [-1,1]){
+         const a=x+sign*.8;
+         beam(V(x,h+.077,z),V(a,h+.27,z),.034,bronze);
+         beam(V(x,h-.12,z),V(a,h+.27,z),.015,gold,"rod","gilt");
+         batch("bud",a,h+.27,z,.06,.115,.06,gold,"gilt");
+         for(let i=0;i<3;i++){
+           const dx=a-sign*.124*i,top=h+.2-i*.057,length=.31+.12*Math.cos(i+z);
+           beam(V(dx,top,z),V(dx,top-.207,z),.009,gold,"rod","gilt");
+           cy(dx,top-.207-length*.5,z,.026,length,i===1?teal:gold,"rod","gilt");
+           batch("bud",dx,top-.246-length,z,.045,.09,.045,i===1?mist:paper,"shine");
+         }
+       }
+       const fz=z+.39;
+       batch("bud",x,h*.74,fz,.128,.213,.061,0xe9ad4f,"gilt");
+       batch("bud",x,h*.74,fz+.045,.089,.151,.039,teal);
+       batch("bud",x,h*.74,fz+.08,.031,.071,.024,mist,"shine");
+     }
+     for(const [a,b] of [[13.8,21.2],[21.2,26.6]]){
+       chain(V(x,a===13.8?4.28:2.17,a),V(x,2.17,b),.72,24);
+       chain(V(x,a===13.8?4.26:2.1,a),V(x,2.1,b),.94,24);
+     }
+     // Ribbon of vermilion and ivory wildflowers along the island's white marble path.
+     for(let j=0;j<(low?60:112);j++){
+       const z=11.1+random()*20,x=side*(1.97+random()**2*1.25);
+       if(Math.hypot(x,z-21)<3.55)continue;
+       const h=.137+random()*.34;
+       batch("plane",x,h*.39,z,1.3*h,1.27*h,1,[0xffcca1,0xf9c1ec,0xffd9e1,0xffffc1][j%4],"wild",-.16,random()*pi,random()*.33);
+     }
+     for(let i=0;i<3;i++)box(side*(1.59+i*.082),.032,21,i===0?.036:.016,.007,22.3,i===1?teal:gold,0,"gilt");
+     for(let i=0;i<24;i++){
+       const z=10.36+i*.911;
+       if(Math.abs(z-21)<3.1)continue;
+       box(side*1.677,.042,z,.094,.013,.094,gold,pi/4,"gilt");
+       batch("bud",side*1.677,.054,z,.028,.014,.028,mist,"shine");
+     }
+     // Warm clerestory lights framed by shallow buttresses at the rear of the courtyard.
+     for(let i=0;i<4;i++){
+       const x=side*(3.15+i*1.06),z=-25.92;
+       box(x,8.27,z,.53,2.97,.108,teal);
+       for(const k of [-1,1])box(x+k*.121,8.32,z+.064,.154,2.41,.083,i%2?paper:mist,0,"shine");
+       for(const y of [7.28,7.83,8.52,9.15])box(x,y,z+.12,.63,.068,.105,gold,0,"gilt");
+       batch("archTrim",x,9.72,z+.074,.61,.61,.68,gold,"gilt");
+     }
+   }
+   const relief=SkyArt.rng(8127);
+   for(const [x,z,y,r] of lands.map(k=>[k.x,k.z,k.y,k.r])){
+     for(let k=0;k<48;k++){
+       const a=k*tau/48,sw=k%4===0,dx=Math.sin(a),dz=Math.cos(a);
+       box(x+dx*3.118,y+.111,z+dz*3.118,.038,.017,sw?.365:.131,sw?blue:gold,a,"gilt");
+       if(sw)batch("bud",x+dx*2.7,y+.12,z+dz*2.7,.067,.018,.067,x>780?0xe89163:x>280?0x63e5ee:0x257a8c,"shine");
+     }
+     // Small pieces of blossom on the paving, one instance batch per region.
+     for(let i=0;i<(low?36:82);i++){
+       const dx=(relief()-.5)*3.4,dz=(relief()-.5)*1.7*r,py=Math.hypot(dx,dz)<3.55?.126:.04;
+       batch("bud",x+dx,y+py,z+dz,.054,.007,.023,[0xffbeba,0xffe6e3,0xf3af85][i%3],"plain",0,relief()*pi);
+     }
+   }
+  }
+  approach();
   const realm=makeRealm({T,scene,sky,sun,rim,renderer,low,garden,mats,geo,lands,markers,obstacles,batch,box,cy,beam,ring,flare,V,load,surface});
   const coast=makeCoast({T,scene,low,lands,markers,batch,box,cy,beam,ring,flare,V,obstacles,garden});
   build();
@@ -381,6 +479,68 @@ window.SkyWorld=(()=>{
     shower.instanceMatrix.needsUpdate=true;
   }
   let openness=0;
+  // High quality only. Downsample the luminous parts in linear light before compositing.
+  let finish=null;
+  function cinema(){
+    const gl=renderer.getContext();
+    if(!renderer.capabilities.isWebGL2||!gl.getExtension("EXT_color_buffer_float"))return null;
+    const size=renderer.getDrawingBufferSize(new T.Vector2());
+    const beauty=new T.WebGLRenderTarget(size.x,size.y,{type:T.HalfFloatType,depthBuffer:true});
+    const small=new T.WebGLRenderTarget(Math.ceil(size.x/4),Math.ceil(size.y/4),{depthBuffer:false});
+    const step={value:new T.Vector2(1/size.x,1/size.y)};
+    const camera2=new T.OrthographicCamera(-1,1,1,-1,0,1),stage=new T.Scene();
+    function pass(code){
+      return new T.ShaderMaterial({
+       uniforms:{frame:{value:beauty.texture},glow:{value:small.texture},pixel:step},
+       vertexShader:`varying vec2 st;
+       void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+       fragmentShader:`varying vec2 st;
+       uniform sampler2D frame,glow;
+       uniform vec2 pixel;
+       `+code,depthTest:false,depthWrite:false
+      });
+    }
+    const mask=pass(`void main(){
+      vec2 d=pixel*1.42;
+      vec3 b=(texture2D(frame,st+d).rgb+texture2D(frame,st-d).rgb+
+         texture2D(frame,st+vec2(d.x,-d.y)).rgb+texture2D(frame,st+vec2(-d.x,d.y)).rgb)*.25;
+      float l=max(b.r,max(b.g,b.b));
+      gl_FragColor=vec4(b*smoothstep(.62,1.52,l),1.);
+    }`);
+    const grade=pass(`
+      vec3 soft(vec2 d){
+        return .25*(texture2D(glow,st+d).rgb+texture2D(glow,st-d).rgb+
+          texture2D(glow,st+vec2(d.x,-d.y)).rgb+texture2D(glow,st+vec2(-d.x,d.y)).rgb);
+      }
+      void main(){
+        vec3 rgb=texture2D(frame,st).rgb;
+        vec2 d=pixel*.0024/pixel.y;
+        vec3 haze=.42*soft(d*2.2)+.35*soft(d*4.8)+.23*soft(d*10.);
+        rgb+=haze*.215;
+        float lum=dot(rgb,vec3(.2126,.7152,.0722));
+        rgb*=vec3(1.036,1.015,1.012);
+        rgb=mix(vec3(lum),rgb,1.066)+vec3(.002,.004,.009)*(1.-smoothstep(.05,.5,lum));
+        rgb=max(vec3(0.),rgb);
+        vec3 roll=max(vec3(0.),rgb-.695);
+        rgb=min(vec3(.695),rgb)+roll/(1.+2.96*roll);
+        vec2 edge=(st-.5)*vec2(1.05,.93);
+        rgb*=1.-.21*smoothstep(.077,.48,dot(edge,edge));
+        gl_FragColor=vec4(rgb,1.);
+        #include <colorspace_fragment>
+      }`);
+    const pane=new T.Mesh(new T.PlaneGeometry(2,2),mask);pane.frustumCulled=false;stage.add(pane);
+    return {
+      draw(){
+       renderer.getDrawingBufferSize(size);
+       beauty.setSize(size.x,size.y);small.setSize(Math.ceil(size.x/4),Math.ceil(size.y/4));
+       step.value.set(1/size.x,1/size.y);
+       renderer.setRenderTarget(beauty);renderer.render(scene,camera);
+       pane.material=mask;renderer.setRenderTarget(small);renderer.render(stage,camera2);
+       pane.material=grade;renderer.setRenderTarget(null);renderer.render(stage,camera2);
+      },
+      dispose(){beauty.dispose();small.dispose();pane.geometry.dispose();mask.dispose();grade.dispose()}
+    };
+  }
   function update(t,state,dt){
     garden.time.value=t;realm.update(t,camera,state,dt);coast.update(t,camera,state);
     ringEffect(t,state);
@@ -413,7 +573,7 @@ window.SkyWorld=(()=>{
         if(prior!==adaptive)renderer.setPixelRatio(nativeRatio*adaptive);
       }
     }
-    sky.position.copy(camera.position);renderer.render(scene,camera);
+    sky.position.copy(camera.position);if(finish)finish.draw();else renderer.render(scene,camera);
   }
   let quality=1,adaptive=1,frames=0,elapsed=0,nativeRatio=1;
   function resize(setting){
@@ -430,9 +590,12 @@ window.SkyWorld=(()=>{
       renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
     }
     renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=true;
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=56;camera.updateProjectionMatrix();
+    renderer.setSize(w,h,false);
+    if(quality===2)finish??=cinema();
+    else if(finish){finish.dispose();finish=null}
+    camera.aspect=w/h;camera.fov=56;camera.updateProjectionMatrix();
   }
-  resize();return {scene,camera,update,resize,renderer,obstacles,flare,realm,coast};
+  resize();return {compact:low,scene,camera,update,resize,renderer,obstacles,flare,realm,coast};
  }
  return {create,lands,links,markers,shards,surface,url};
 })();

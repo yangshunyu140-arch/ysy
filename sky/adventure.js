@@ -19,6 +19,7 @@
  const spawns=[[1.13,25],[0,-4],[-26,-4],[26,-3],[0,-22.6],[513.59,29.85],[513.3,-6],[513.3,-41],[1025.23,30.1],[1025.2,-5],[1025.2,-39]];
  let startOther=-1,party=null,stand=null,angel=null,box=null,angelBounds=false;
  let yaw=S.yaw,pitch=.093,speed=0,vy=0,height=0,walked=0,step=0,age=0,clock=0,last=0,lastSave=0,guide=-1,nearest=-1;
+ let bufferedJump=0;
  let fx,noticeTill=-1,tipTill=-1,lastObjective="",keys={},stick=[0,0],look,thumb,stored=true;
  document.body.classList.toggle("touch",coarse);
  if(window.SKY_ASSETS)document.body.classList.add("native");
@@ -51,7 +52,7 @@
   if(!silent)A?.region(night(),sea());
    if(angel)angel.place(p,yaw);
   cameraLength=5.25;
-  height=vy=speed=walked=0;guide=-1;nearest=-1;lastObjective="";
+  height=vy=speed=walked=bufferedJump=0;guide=-1;nearest=-1;lastObjective="";
  }
  function notice(msg,sec=3){$("#message").textContent=msg;noticeTill=age+sec}
  function tip(msg,sec=4){$("#tip").textContent=msg;tipTill=age+sec}
@@ -196,7 +197,11 @@
    }else speed=0;
    const air=height>0;
    vy-=16.6*dt;height=Math.max(0,height+vy*dt);
-   if(!height){vy=0;if(air)A.play(floor.stone?"floor-stone-1":"floor-grass-0",.83)}
+   if(!height){
+     vy=0;
+     if(air){A.play(floor.stone?"floor-stone-1":"floor-grass-0",.83);if(bufferedJump>0)jump()}
+   }
+   bufferedJump=Math.max(0,bufferedJump-dt);
    p.y=floor.y+.13+height;
    shards.forEach((s,i)=>{
      if(!S.got.includes(i)&&distance(s)<1.68){
@@ -249,7 +254,15 @@
    }
    frameId=requestAnimationFrame(draw);
  }
- function jump(){if(!height&&!vy){party?.signal(3);vy=6.2;A.play("breeze",.16)}}
+ function jump(){
+   if(!active||dialog)return;
+   if(height>0||vy!==0){
+     if(vy<0)bufferedJump=.135;
+     return;
+   }
+   bufferedJump=0;vy=6.2;
+   party?.signal(3);A.play("breeze",.16);
+ }
  function listen(){
    party?.signal(1);pulse();A.cancel();
    if(sea()&&!S.coast&&S.seeking){A.whale(S.call);tip("这是要寻找的鲸鸣，和岸边的海螺比较");return}
@@ -262,7 +275,7 @@
    A.tone(0,0,r.pan);A.tone(goal()===2?1:2,.32,r.pan);
    tip(pt[2]+"　·　"+(Math.abs(r.pan)<.16?"沿指引前进":r.pan>0?"在右侧":"在左侧")+"　"+Math.ceil(r.d)+" 米");
  }
- function clearMove(){keys={};stick=[0,0];look=thumb=null;$("#knob").style.transform=""}
+ function clearMove(){bufferedJump=0;keys={};stick=[0,0];look=thumb=null;$("#knob").style.transform=""}
  function clearTimers(){clearTimeout(modalTimer);playback.forEach(clearTimeout);playback=[]}
  function close(){
    if(dialog==="box")box?.dispose();
@@ -471,7 +484,7 @@
  function pause(){
    save();
    open("optionsPanel","旅 途 中　·　"+lands[floor.id].name,"稍作歇息",
-    `<p>${coarse?"左手摇杆移动，推到底奔跑。右手拖动画面转向。":"WASD 移动，Shift 奔跑，拖动视角，空格跳跃。<br>Q 聆听　E 共鸣　M 地图　R 回正镜头"}<br>靠近声源共鸣，聆听指引方位。点击左上角任务查看地图。</p>
+    `<p>${coarse?"左手推摇杆奔跑，右手可同时点跃起或拖动转向。":"WASD 移动，Shift 奔跑，拖动视角，空格跳跃。<br>Q 聆听　E 共鸣　M 地图　R 回正镜头"}<br>靠近声源共鸣，聆听指引方位。点击左上角任务查看地图。</p>
     <label>画质<select id="quality">${["流畅","均衡","精致 · 阴影增强"].map((s,i)=>`<option value="${i}" ${settings.quality===i?"selected":""}>${s}</option>`).join("")}</select></label>
     <label>总音量<input type="range" min="0" max="1" step=".01" value="${settings.mute?0:settings.volume}" id="vol"></label>
     <label>原声配乐<input id="music" type="checkbox" ${settings.music?"checked":""}></label>
@@ -532,7 +545,20 @@
  $("#modal").onclick=e=>{if(e.target.id==="ok"||e.target.id==="modal")close()};
  $("#sound").onclick=()=>{settings.mute=!settings.mute&&!!settings.volume;if(!settings.volume)settings.volume=.85;A.resume();soundSettings();notice(settings.mute?"声音已关闭":"声音已开启",1.46)};
  $("#map").onclick=$("#quest").onclick=chart;$("#pause").onclick=pause;
- $("#listen").onclick=listen;$("#jump").onclick=jump;$("#use").onclick=$("#floater").onclick=interact;
+ // A second finger produces pointer events, but Android may omit click entirely.
+ function bindAction(id,action){
+   const b=$(id);
+   b.onpointerdown=e=>{
+     if(e.button!==0||dialog||!active)return;
+     e.preventDefault();
+     if(e.isTrusted&&b.setPointerCapture)b.setPointerCapture(e.pointerId);
+     action();
+   };
+   // Keyboard / assistive activation. A pointer-generated click must not trigger the action twice.
+   b.onclick=e=>{if(e.detail===0&&!dialog&&active)action()};
+ }
+ bindAction("#jump",jump);bindAction("#listen",listen);bindAction("#use",interact);
+ $("#floater").onclick=interact;
  window.skyBack=()=>{
   if(shot){finishShot();return true}
   if(dialog){close();return true}

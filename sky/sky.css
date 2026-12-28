@@ -70,7 +70,8 @@ h1{font-size:clamp(56px,calc(var(--vw) * 6.4),114px);line-height:1.23;letter-spa
 #message.visible,#tip.visible{opacity:1}
 #controls{bottom:var(--bottom);font-size:12px;letter-spacing:.04em;color:#fffffeea;width:max-content;text-shadow:0 1px 3px #102335,0 1px 6px black;pointer-events:none}
 #hands{bottom:calc(12px + var(--bottom));right:var(--right);display:flex;align-items:end;gap:13px}
-#hands button{display:grid;position:relative;align-content:center;text-align:center;place-items:center;gap:2px;border-radius:50%;width:69px;height:69px;color:#fff6dc}
+#hands button{touch-action:none;display:grid;position:relative;align-content:center;text-align:center;place-items:center;gap:2px;border-radius:50%;width:69px;height:69px;color:#fff6dc}
+#hands button>*{pointer-events:none}
 #hands i{font:normal 25px/1.1 var(--serif);color:var(--gold)}#hands span{font-size:12px}
 #hands kbd{position:absolute;top:-10px;background:#f9f3de;color:#182942;border-radius:6px;padding:2px 5px;font:bold 12px/1.1 system-ui}
 #hands #use{height:89px;width:89px;border-color:#ffce7d9c}

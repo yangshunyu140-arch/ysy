@@ -25,7 +25,9 @@ window.makeRealm=function(env){
    void main(){
      vec3 dir=normalize(n);
      vec3 bgColor=texture2D(bg,coord+vec2(.00033*t,0.)).rgb;
-     vec3 day=bgColor*vec3(1.05,1.015,1.05);
+     float flare=distance(dir,normalize(vec3(-.56,.31,-1.)));
+     float sunBeam=max(0.,1.-flare);
+     vec3 day=bgColor*vec3(1.025,1.01,1.08)+vec3(1.,.68,.32)*(pow(sunBeam,6.)*.74+pow(sunBeam,52.)*2.5);
      vec3 color=day;
      if(night>1.5){
        float y=smoothstep(-.08,.6,dir.y),h=dot(bgColor,vec3(.22,.68,.1));
@@ -279,7 +281,9 @@ window.makeRealm=function(env){
   mesh.rotation.y=pi/2-a;scene.add(mesh);clouds.push({mesh,x:mesh.position.x});
  }
  const count=low?164:338;
- const petals=new T.InstancedMesh(new T.PlaneGeometry(.084,.127),new T.MeshBasicMaterial({side:T.DoubleSide}),count),matrix=new T.Object3D();
+ const petalGeometry=new T.CircleGeometry(.052,7);
+ petalGeometry.scale(.64,1.09,1);
+ const petals=new T.InstancedMesh(petalGeometry,new T.MeshBasicMaterial({side:T.DoubleSide}),count),matrix=new T.Object3D();
  petals.frustumCulled=false;petals.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(petals);
  const seeds=Array.from({length:count},(_,i)=>{
   petals.setColorAt(i,new T.Color([0xffdfda,0xffb2c3,0xfff2d4,0xe28b99][i%4]));
@@ -312,7 +316,7 @@ window.makeRealm=function(env){
  const torch=new T.PointLight(0xffbf79,0,8,1.6);scene.add(torch);
  function climate(night,sea){
   isNight=sea?2:night?1:0;phase.value=isNight;
-  scene.fog.color.set(night?0x245779:0xd1e5ea);scene.fog.density=night?.0137:.0104;
+  scene.fog.color.set(night?0x245779:0xc6deff);scene.fog.density=night?.0142:.0128;
   sun.position.set(night?487:-31,52,night?-29:22);sun.target.position.set(night?512:0,0,night?-12:-5);
   sun.color.set(night?0x92cdff:0xffe4ba);sun.intensity=night?1.56:2.08;
   rim.position.set(night?537:17,16,night?17:-32);

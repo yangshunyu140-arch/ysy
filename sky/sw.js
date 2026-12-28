@@ -1,4 +1,4 @@
-const root=self.registration.scope,prefix="sf-sky:"+root,cacheName=prefix+"3.2.0";
+const root=self.registration.scope,prefix="sf-sky:"+root,cacheName=prefix+"3.3.0";
 self.addEventListener("install",e=>e.waitUntil((async()=>{
  const pack=await (await fetch("pack.json",{cache:"no-store"})).json();
  const cache=await caches.open(cacheName);

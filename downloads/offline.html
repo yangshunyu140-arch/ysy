@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>下载声幕离线版</title><style>*{box-sizing:border-box}body{margin:0;background:#10121d;color:#f4edf7;font:17px/1.65 system-ui,sans-serif}main{margin:12vh auto;max-width:36rem;padding:24px}h1{font-size:2rem}p{color:#d2cada}button,a{font:inherit}button{color:#221a28;font-weight:650;background:#e9c597;border:0;border-radius:9px;padding:10px 18px}a{color:#d6bafb}progress{width:100%;accent-color:#c79cf2}button:disabled{opacity:.7}</style><main><small>声幕 Soundframe</small><h1>下载声幕离线版</h1><p>含 30 款小游戏、万象回响单人练习、九处 3D 声景、乐器图鉴、配乐样片与创作工作台。多人房间需要联网。</p><p>建议连接 Wi-Fi，预留 200 MB 空间。下载完成后，在安卓的「文件」中用 Chrome 或 Edge 打开 soundframe-offline.html，无需解压。</p><button id="start">下载离线版（77 MB）</button><progress id="progress" hidden></progress><p id="state" role="status"></p><a id="save" hidden download="soundframe-offline.html">保存离线文件到手机</a></main>
 <script>
-const planName="plan-965ac725cb41.json";
+const planName="plan-3fa792b5f95b.json";
 const button=document.getElementById("start"),bar=document.getElementById("progress"),msg=document.getElementById("state"),link=document.getElementById("save");
 const rows=[];
 async function part([name,bytes,prefix,suffix]){

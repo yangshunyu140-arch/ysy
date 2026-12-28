@@ -153,7 +153,7 @@ window.SkyArt=(()=>{
   const stone=paving();stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.repeat.set(1,3.3);
   const round=stone.clone();round.repeat.set(1.55,1.55);round.needsUpdate=true;
   const lit=(p)=>new T.MeshLambertMaterial(p);
-  mats.tile=lit({map:stone});mats.court=lit({map:round});
+  mats.tile=lit({map:stone,bumpMap:low?null:stone,bumpScale:.029});mats.court=lit({map:round,bumpMap:low?null:round,bumpScale:.015});
   mats.bark=lit({map:tex("bark",1.4),emissive:0x160d16});
   mats.moss=lit({map:tex("plaster",2),emissive:0x2b2321});
   mats.wood=lit({map:tex("bark",1),emissive:0x2b1110});
@@ -162,6 +162,46 @@ window.SkyArt=(()=>{
   mats.bloom=blades(spray(true),.024,.009);
   mats.pine=blades(spray(false),.025,.012);mats.arbor=blades(thicket(),.13,.012);
   mats.lawn.emissive.set(0x1c3b1e);
+  // World-space leaf occlusion. A single repeating tile moves with the canopy, even without shadow maps.
+  const dapple=canvas(512,512,(g,w,h,random)=>{
+    g.fillStyle="white";g.fillRect(0,0,w,h);
+    for(let j=0;j<48;j++){
+     const x=random()*w,y=random()*h,r=18+random()*49;
+     const pattern=Array.from({length:32},()=>[(random()-.5)*r*2.53,(random()-.5)*r*2.08,4+random()*13,random()*pi]);
+     for(const u of [-512,0,512])for(const v of [-512,0,512]){
+       if(x+u< -92||x+u>604||y+v< -92||y+v>604)continue;
+       const f=g.createRadialGradient(x+u,y+v,0,x+u,y+v,r);
+       f.addColorStop(0,"#15132095");f.addColorStop(1,"#29204100");
+       oval(g,x+u,y+v,r,r,0,f);
+       for(const [dx,dy,l,a] of pattern)oval(g,x+u+dx,y+v+dy,l,l*.47,a,"#1a203537");
+     }
+    }
+  });
+  dapple.wrapS=dapple.wrapT=T.RepeatWrapping;
+  for(const k of ["tile","court","lawn","bark"]){
+    const material=mats[k];
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.canopy={value:dapple};shader.uniforms.breezeTime=time;
+      shader.vertexShader="varying vec3 stagePoint;\n"+shader.vertexShader.replace("#include <project_vertex>",`
+        #include <project_vertex>
+        #ifdef USE_INSTANCING
+          stagePoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+        #else
+          stagePoint=(modelMatrix*vec4(transformed,1.)).xyz;
+        #endif
+        `);
+      shader.fragmentShader="varying vec3 stagePoint; uniform sampler2D canopy; uniform float breezeTime;\n"+shader.fragmentShader.replace("#include <opaque_fragment>",`
+        vec2 pos=stagePoint.xz+vec2(-.6,.4)*stagePoint.y;
+        vec2 drift=.006*vec2(sin(breezeTime*.86+pos.y*.42),cos(breezeTime*.52+pos.x*.27));
+        float veil=texture2D(canopy,pos*.084+drift,1.0).r;
+        float light=smoothstep(.055,.88,veil);
+        float moon=step(265.,stagePoint.x)*(1.-step(767.,stagePoint.x));
+        outgoingLight*=mix(vec3(.56,.66,.84),vec3(1.10,1.058,1.),light);
+        outgoingLight+=vec3(.052,.032,.012)*light*(1.-moon);
+        #include <opaque_fragment>`);
+    };
+    material.customProgramCacheKey=()=>"canopy";
+  }
   const dark=canvas(128,128,(c)=>{
    const radial=c.createRadialGradient(64,64,1,64,64,64);
    radial.addColorStop(0,"#ffffffd4");radial.addColorStop(.57,"#ffffff65");radial.addColorStop(1,"#ffffff00");
