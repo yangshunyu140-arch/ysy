@@ -58,22 +58,41 @@ window.makeTraveler=world=>{
  const hood=mesh(head,new T.TorusGeometry(.217,.016,5,32),gold,0,.045,-.125);hood.scale.y=1.115;
  ball(head,0,.062,.297,.066,.108,.018,gold);
  ball(head,0,.064,.309,.043,.077,.016,azure);
+ // A woven traveling hat, hanging silk knots and moving embroidered mantle.
+ const hat=group(head,0,.245,.01);hat.rotation.x=.092;
+ const weave=SkyArt.canvas(512,146,(g,w,h,r)=>{
+   const q=g.createLinearGradient(0,0,0,h);
+   q.addColorStop(0,"#724837");q.addColorStop(.51,"#382937");q.addColorStop(1,"#12263c");g.fillStyle=q;g.fillRect(0,0,w,h);
+   for(let j=0;j<128;j++){
+     g.fillStyle=j%8?"#dcad6729":"#edb77496";g.fillRect(j*4,0,1.35,h);
+   }
+   for(let j=0;j<35;j++){
+     g.fillStyle=j%2?"#cf783b42":"#070f228f";g.fillRect(0,j*4,w,1.6);
+   }
+   g.fillStyle="#ffd585";g.fillRect(0,h-12,w,3);g.fillRect(0,h-6,w,1);
+ });
+ const straw=new T.Mesh(new T.CylinderGeometry(.064,.442,.21,40,1,true),new T.MeshStandardMaterial({map:weave,side:T.DoubleSide,roughness:.65}));
+ hat.add(straw);cyl(hat,0,-.107,0,.444,.447,.014,gold);cyl(hat,0,.103,0,.06,.078,.047,honey);
+ ball(hat,0,.146,0,.04,.05,.04,0x42dbc4);
+ const tassel=group(hat,-.297,-.101,.26);
+ cyl(tassel,0,-.076,0,.005,.005,.15,gold);
+ ball(tassel,0,-.145,0,.024,.031,.024,0x43c6b9);
+ cyl(tassel,0,-.216,0,.015,.039,.133,0xc53b30);
  const robe=group(hip,0,.46,.155);
  function cape(wide,color,start,end,z){
-  const cols=14,rows=12,arr=[],tri=[];
+  const cols=28,rows=22,arr=[],tri=[],uv=[];
   for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
     const u=k/cols*2-1,v=start+(end-start)*j/rows;
-    arr.push(u*(.276+.207*v)*wide,-v*.93+.021*Math.cos(u*6),z+.27*v+.044*Math.cos(u*14)*v-.136*u*u);
+    arr.push(u*(.276+.224*v)*wide,-v*.977+.019*Math.cos(u*6)+.062*u*u*v,z+.285*v+.048*Math.cos(u*14)*v-.136*u*u);uv.push((u+1)/2,1-v);
     const i=j*(cols+1)+k;if(j&&k)tri.push(i-cols-2,i-1,i,i-cols-2,i,i-cols-1);
   }
-  const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(arr,3));geo.setIndex(tri);geo.computeVertexNormals();return mesh(robe,geo,color,0,0,0);
+  const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(arr,3));geo.setIndex(tri);geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();return mesh(robe,geo,color,0,0,0);
  }
- cape(1,blue,0,1,0);cape(1.015,gold,.932,.975,.009);cape(1.009,honey,.855,.873,.014);
- for(const sign of [-1,1]){
-  const slash=cube(robe,.078*sign,-.4,.165,.025,.22,.026,gold);slash.rotation.z=sign*-.74;
-  const line=cube(robe,.078*sign,-.56,.209,.024,.22,.028,gold);line.rotation.z=sign*.74;
- }
- ball(robe,0,-.48,.21,.057,.095,.036,0x5cfcf2);
+ const cloak=cape(1,blue,0,1,0);
+ cloak.material=new T.MeshStandardMaterial({map:SkyArt.silk(),side:T.DoubleSide,roughness:.69,emissive:0x041122});
+ const seam=cloak.geometry.attributes.position,base=seam.array.slice();
+ const gem=mesh(robe,new T.OctahedronGeometry(.056),gold,0,-.459,.205);gem.scale.y=1.76;
+ ball(robe,0,-.456,.249,.028,.057,.021,0x5cfcf2);
  cyl(hip,0,.562,0,.27,.317,.12,honey,.9);
  cyl(hip,0,.537,0,.298,.313,.034,0xda7425,.886);
  ball(hip,.148,.568,.249,.111,.097,.085,honey);
@@ -83,7 +102,7 @@ window.makeTraveler=world=>{
   const o=cube(part,.056,0,.023,.135,w,.025,i===8?gold:honey);o.rotation.y=-.36;
   p=part;tail.push(p);
  }
- const shadow=new T.Mesh(new T.CircleGeometry(.49,30),new T.MeshBasicMaterial({color:0x22212d,transparent:true,opacity:.31,depthWrite:false}));
+ const shadow=new T.Mesh(new T.PlaneGeometry(1.54,1.69),new T.MeshBasicMaterial({map:world.realm.soft,color:0x151529,transparent:true,opacity:.62,depthWrite:false}));
  shadow.rotation.x=-P/2;shadow.scale.y=.66;world.scene.add(shadow);
  const sprite=group(world.scene);
  const light=world.flare(0,0,0,0xffca58,.95);
@@ -92,7 +111,8 @@ window.makeTraveler=world=>{
  let stride=0;
  return {root,animate(t,dt,speed,jump,floor){
   const k=Math.min(1,speed/4.2);stride+=dt*(speed*1.62+2.65);const f=Math.sin(stride)*k;
-  body.position.y=Math.abs(Math.cos(stride))*.056*k+.009*Math.sin(2.5*t);
+  const ground=SkyWorld.surface(root.position.x,root.position.z)?.top||0;
+  body.position.y=ground-.158+Math.abs(Math.cos(stride))*.048*k+.005*Math.sin(2.5*t);
   hip.rotation.y=f*.067;hip.rotation.x=-.084*k;head.rotation.y=Math.sin(t*1.4)*.074;
   let j=0;
   for(const [leg,knee,arm,hand] of [left,right]){
@@ -102,9 +122,16 @@ window.makeTraveler=world=>{
    arm.rotation.x=-u*f*.56;arm.rotation.z=u*(.135+.119*k+(jump?1.05:0));
    hand.rotation.x=.187+.34*k;
   }
+  tassel.rotation.x=.17+.57*k+.11*Math.cos(t*3.41);tassel.rotation.z=.16*Math.sin(t*3.09);
+  for(let i=0;i<seam.count;i++){
+    const j=i*3,f=Math.max(0,-base[j+1]-.32);
+    const wave=Math.sin(t*(4.3+k*3.15)+base[j]*11-7*f);
+    seam.setXYZ(i,base[j]+.076*f*f*Math.cos(4*t-f*8),base[j+1]+f*f*.054*wave,base[j+2]+(.092+.13*k)*wave*f*f);
+  }
+  seam.needsUpdate=true;cloak.geometry.computeVertexNormals();
   robe.rotation.x=-.103-.19*k+Math.sin(t*5)*.039;
   tail.forEach((p,i)=>{p.rotation.z=.15*Math.sin(t*5-i*.58)-.021;p.rotation.y=-.14*k+.052*Math.sin(t*3.7-i*.7)});
-  shadow.position.set(root.position.x+.08,floor+.159,root.position.z-.03);shadow.material.opacity=jump?.13:.32;
+  shadow.position.set(root.position.x+.02,floor+ground+.016,root.position.z-.03);shadow.material.opacity=jump?.32:.88;
   sprite.position.copy(root.position).add(new T.Vector3(-.83,1.62+.13*Math.sin(t*3.4),-.34).applyAxisAngle(new T.Vector3(0,1,0),root.rotation.y));
   light.position.copy(sprite.position);wings.forEach((w,j)=>w.rotation.z=(j?1:-1)*(.76*Math.sin(t*19)+.34));
  }};

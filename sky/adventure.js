@@ -6,23 +6,30 @@
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),phrase=[0,2,1],finale=[0,2,1,3,2];
  const key="soundframe.sky.ch1.1",audioKey=key+".audio";
  function read(k){try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}}
- const settings={volume:.91,music:true,mute:false,...read(audioKey)};
- const fresh=()=>({x:1.13,z:28,yaw:0,wind:false,flower:false,hunt:false,water:false,open:false,end:false,got:[],visited:[0],target:Math.floor(Math.random()*3)});
+ const settings={volume:.91,music:true,mute:false,quality:1,...read(audioKey)};
+ const fresh=()=>({x:1.13,z:28,yaw:0,moon:0,stamps:[0,0,0],dayPos:null,nightPos:null,wind:false,flower:false,hunt:false,water:false,open:false,end:false,got:[],visited:[0],target:Math.floor(Math.random()*3)});
  let S={...fresh(),...read(key)},p,W,H,A,floor,active=false,started=false,dialog="",modalTimer,playback=[],shot=null;
  if(!surface(S.x,S.z)||!Array.isArray(S.got)||!Array.isArray(S.visited)||!(S.target>=0&&S.target<3))S=fresh();
+ if(!Array.isArray(S.stamps)||S.stamps.length!==3||!Number.isInteger(S.moon)||S.moon>3||S.moon<0){S.moon=0;S.stamps=[0,0,0]}
+ const night=()=>floor?.id>=5;
+ const scoreText=dark=>S.got.filter(i=>(i>=9)===dark).length+" / "+(dark?6:9);
+ const spawns=[[1.13,25],[0,-4],[-26,-4],[26,-3],[0,-22.6],[513.59,29.85],[513.3,-6],[513.3,-41]];
+ let startOther=false;
  let yaw=S.yaw,pitch=.093,speed=0,vy=0,height=0,walked=0,step=0,age=0,clock=0,last=0,lastSave=0,guide=-1,nearest=-1;
  let fx,noticeTill=-1,tipTill=-1,lastObjective="",keys={},stick=[0,0],look,thumb,stored=true;
  document.body.classList.toggle("touch",coarse);
  if(window.SKY_ASSETS)document.body.classList.add("native");
  $("#cover").style.setProperty("--art","url('"+SkyWorld.url("arrival.webp")+"')");
  function title(){
-   $("#play").textContent=S.started?"继续旅程　✦":"踏上旅程　✦";
-   $("#status").textContent=S.started?lands[surface(S.x,S.z).id].name+"　·　音羽 "+S.got.length+" / 9　·　"+(S.end?"自由探索":"已自动保存"):"戴上耳机，循声寻找天空城堡";
+   const dark=surface(S.x,S.z).id>=5;
+   $("#mist").textContent=dark?"☀　天空城堡":"☾　雾海听灯";
+   $("#play").textContent=S.started?(dark?"继续夜游　✦":"继续旅程　✦"):"踏上旅程　✦";
+   $("#status").textContent=S.started?lands[surface(S.x,S.z).id].name+"　·　音羽 "+scoreText(dark)+"　·　已自动保存":"戴上耳机，循声寻找天空城堡";
  }
  title();
  function save(){
   if(!p)return;
-  S.x=p.x;S.z=p.z;S.yaw=yaw;S.started=true;lastSave=age;
+  S.x=p.x;S.z=p.z;S.yaw=yaw;S[night()?"nightPos":"dayPos"]=[p.x,p.z,yaw];S.started=true;lastSave=age;
   try{localStorage.setItem(key,JSON.stringify(S))}catch{if(stored){stored=false;tip("当前浏览器无法保存，离开后会丢失进度",7)}}
  }
  function soundSettings(){
@@ -31,8 +38,12 @@
   A?.apply();try{localStorage.setItem(audioKey,JSON.stringify(settings))}catch{}
  }
  soundSettings();
- function setPos(x,z,a){
+ function setPos(x,z,a,silent=false){
   yaw=a;pitch=.093;floor=surface(x,z);p.set(x,floor.y+.13,z);H.root.rotation.y=a;
+  if(night())pitch=-.015;
+  if(!S.visited.includes(floor.id))S.visited.push(floor.id);
+  if(!silent)A?.region(night());
+  cameraLength=5.25;
   height=vy=speed=walked=0;guide=-1;nearest=-1;lastObjective="";
  }
  function notice(msg,sec=3){$("#message").textContent=msg;noticeTill=age+sec}
@@ -40,6 +51,7 @@
  function pulse(){fx.pulse=clock;fx.center.copy(p)}
  function distance([x,z]){return Math.hypot(x-p.x,z-p.z)}
  function goal(){
+  if(night())return S.moon<3?8+S.moon:-1;
   if(!S.wind)return 0;
   if(!S.flower&&!S.water)return floor.id===3||p.x>4?2:1;
   if(!S.flower)return 1;
@@ -48,22 +60,24 @@
   if(!S.end)return 4;
   return -1;
  }
- const islandFor=[0,2,3,4,4,3,3,3];
+ const islandFor=[0,2,3,4,4,3,3,3,5,6,7];
  function pending(){
+  if(night())return ["寻声 · 听风渡","和鸣 · 悬鼓台","回奏 · 照月寺","灯火归来　"+S.stamps.reduce((a,b)=>a+b,0)+" / 9"][S.moon];
   if(!S.wind)return "敲响风起钟";
   if(!S.flower&&!S.water)return S.hunt&&floor.id===3?"辨认水晶　0 / 2":"寻找花音与潮音　0 / 2";
   if(!S.flower)return "回奏花之琴　1 / 2";
   if(!S.water)return (S.hunt?"辨认水晶":"聆听潮音")+"　1 / 2";
   if(!S.open)return "合奏 · 开启天穹门";
-  return S.end?(S.got.length===9?"云上收藏家":"寻访散落的音羽"):"唤醒星穹大钟";
+  return S.end?(S.got.filter(i=>i<9).length===9?"云上收藏家":"寻访散落的音羽"):"唤醒星穹大钟";
  }
  function task(){
   let g=goal(),id=floor.id,aim=guide>=0?guide:islandFor[g],pt=g<0?null:markers[g],hint;
+  if(night())hint=["听左右风铃，依次回奏","分清鼓心与鼓沿，注意停顿","跟随琴声，点亮最后一盏灯","重访三处乐器，挑战更难的夜曲"][S.moon];
   if(S.hunt&&!S.water&&id===3&&guide===-1){
     pt=[26,-10,"三枚水晶"];aim=3;hint="听音高选水晶，Q 重听目标音";
   }else if(g<0&&guide<0){
-    pt=shards.filter((_,j)=>!S.got.includes(j)).sort((a,b)=>distance(a)-distance(b))[0];
-    if(pt){aim=surface(...pt).id;pt=[...pt,"音羽"]}else hint="九枚音羽齐鸣 · 自由探索";
+    pt=shards.filter((_,j)=>(j>=9)===night()&&!S.got.includes(j)).sort((a,b)=>distance(a)-distance(b))[0];
+    if(pt){aim=surface(...pt).id;pt=[...pt,"音羽"]}else hint=night()?"重访乐器，收集九枚灯印":"通过地图前往雾海听灯";
   }
   if(guide>=0){
     const l=lands[guide];pt=[l.x,l.z,l.name];hint="正在前往"+l.name;
@@ -71,7 +85,7 @@
   }
   // Send the player over the correct bridge instead of pointing across a gap.
   if(pt&&aim!==id){
-    const next=id===1?aim:1,a=lands[id],b=lands[next],d=Math.hypot(a.x-b.x,a.z-b.z);
+    const next=night()?id+Math.sign(aim-id):id===1?aim:1,a=lands[id],b=lands[next],d=Math.hypot(a.x-b.x,a.z-b.z);
     const dx=(b.x-a.x)/d,dz=(b.z-a.z)/d,along=(p.x-a.x)*dx+(p.z-a.z)*dz;
     const lateral=Math.abs((p.x-a.x)*dz-(p.z-a.z)*dx);
     const dist=along>a.r-3&&lateral<1.92?d-b.r+2:a.r-1.9;
@@ -91,8 +105,8 @@
    lastObjective=current;
    $("#zone").textContent="✧　"+lands[floor.id].name+"　›";
    $("#objective").textContent=pending();$("#hint").textContent=hint;
-   $("#feathers").textContent="✦　音羽 "+S.got.length+" / 9";
-   $("#use").classList.toggle("ready",nearest>=0);$("#use span").textContent=nearest>=5?"选定":nearest===3?"开门":"共鸣";
+   $("#feathers").textContent="✦　音羽 "+scoreText(night());
+   $("#use").classList.toggle("ready",nearest>=0);$("#use span").textContent=nearest>=5&&nearest<=7?"选定":nearest===3?"开门":"共鸣";
    $("#floater").textContent=nearest>=0?(coarse?"点击":"E　")+markers[nearest][2]:"";
   }
   const el=$("#direction");
@@ -111,7 +125,7 @@
  }
 
 
- const blocked=(x,z)=>z< -25.59&&z> -28.41&&(!S.open||Math.abs(x)>1.5);
+ const blocked=(x,z)=>x<260&&z< -25.59&&z> -28.41&&(!S.open||Math.abs(x)>1.5);
  function move(x,z){
    for(const [ox,oz,r] of W.obstacles){
     const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz);
@@ -165,12 +179,12 @@
    shards.forEach((s,i)=>{
      if(!S.got.includes(i)&&distance(s)<1.68){
       S.got.push(i);A.tone(i%4,.01,.22,.7);A.play("crystal",.24);pulse();save();
-      if(S.got.length===9){A.chime(true);notice("九枚音羽齐鸣　✦　获得「逐风者」",5)}
-      else if(i>1)notice("拾得音羽　✦　"+S.got.length+" / 9",1.35);
+      if(S.got.filter(i=>(i>=9)===night()).length===(night()?6:9)){A.chime(true);notice(night()?"六枚夜羽齐鸣　✦　获得「掌灯人」":"九枚音羽齐鸣　✦　获得「逐风者」",5)}
+      else if(i>1)notice("拾得音羽　✦　"+scoreText(night()),1.35);
      }
    });
    if(age-lastSave>2.5)save();
-   view(dt);H.animate(clock,dt,speed,height>0,floor.y);updateHUD();A.update(age,p,yaw,S.hunt&&!S.water);
+   view(dt);H.animate(clock,dt,speed,height>0,floor.y);updateHUD();A.update(age,p,yaw,!night()&&S.hunt&&!S.water);
  }
  function showBell(k,done){
   const [x,z]=markers[k];
@@ -189,12 +203,13 @@
  function shotView(ms,dt){
    const {x,y,z,k,start,duration}=shot,a=clamp((ms-start)/duration,0,1),b=a*a*(3-2*a);
    clock+=dt;
-   const big=k===4,r=big?8.2+8*b:6.2+.6*b,angle=(big?-1:1)*(.85-.72*b);
+   const big=k===4||k===10,r=big?8.2+8*b:6.2+.6*b,angle=(big?-1:1)*(.85-.72*b);
    W.camera.position.set(x+Math.sin(angle)*r,y+2.3+b*(big?7:1.36),z+Math.cos(angle)*r);
    W.camera.lookAt(x,y+(big?2.5+6.6*b:2),z);W.camera.updateMatrixWorld();
    H.animate(clock,dt,0,false,floor.y);
    if(a===1)finishShot();
  }
+ let frameId;
  function draw(ms){
    if(!active)return;
    const dt=clamp((ms-last)/1000,.001,.067);last=ms;
@@ -202,11 +217,11 @@
      if(!dialog){age+=dt;clock+=dt;tick(dt)}
      if(shot)shotView(ms,dt);
      if(!dialog||dialog==="reward"||shot){
-       fx.open=S.open;fx.end=S.end;fx.got=S.got;
+       fx.open=S.open;fx.end=S.end;fx.moon=S.moon;fx.got=S.got;
        W.update(clock,fx,dt);
      }
    }
-   requestAnimationFrame(draw);
+   frameId=requestAnimationFrame(draw);
  }
  function jump(){if(!height&&!vy){vy=6.2;A.play("breeze",.16)}}
  function listen(){
@@ -240,7 +255,7 @@
    close();pulse();A.chime(final);
    if(final){
     S.end=true;save();notice("星穹大钟　·　苏醒",3);
-    showBell(4,()=>reward("城堡再次升起","风穿过钟楼，金色的回声一圈圈照亮云海。小向导贴近你的耳朵。<br>「听……云海下面，有人用同一段旋律在回答。」<br><small>序章完成　·　音羽 "+S.got.length+" / 9　·　可返回大钟自由演奏</small>","留在云上"));
+    showBell(4,()=>reward("城堡再次升起","风穿过钟楼，金色的回声一圈圈照亮云海。小向导贴近你的耳朵。<br>「听……云海下面，有人用同一段旋律在回答。」<br><small>序章完成　·　音羽 "+scoreText(false)+"　·　从地图进入「雾海听灯」</small>","留在云上"));
    }else{
     S.flower=true;save();
     reward("收下了花音","花枝抖落一串和声。"+(S.water?"潮音在你的行囊里轻轻回应。去北方的天穹门，试着让它们一同响起。":"隔着引星庭，东边的水廊传来了相似的音色。去听潮台记住它。"));
@@ -305,10 +320,41 @@
   S.water=true;save();A.chime();
   reward("找到了潮音","一滴水浮到了你的掌心。"+(S.flower?"潮音与花音汇成和弦。去引星庭北面的天穹门，唤醒沉睡的城堡。":"远方有琴弦在应和。穿过引星庭，去西边的落樱花庭。"));
  }
+ function cross(){
+   const next=!night(),v=next?S.nightPos:S.dayPos;
+   save();clearMove();A.cancel();close();
+   const resume=Array.isArray(v)&&v.length===3&&v.every(Number.isFinite)&&surface(v[0],v[1])&&((v[0]>260)===next);
+   const a=resume?v:next?[...spawns[5],0]:[1.13,28,0];
+   setPos(...a);pulse();A.play("warp",.42);save();
+   if(next&&!resume){
+    notice("「钟声越过雾海，山寺的三盏引路灯却熄灭了。」",5.25);
+    tip(coarse?"左手推摇杆前行，向三方风铃共鸣":"向前走，靠近风铃后按 E 共鸣",7);
+   }else if(!next&&!resume)welcome();
+   else notice("✦　"+lands[floor.id].name);
+ }
+ function finishMist(i,level){
+   const first=S.moon===i;
+   S.stamps[i]=Math.min(3,level+1);S.moon=Math.max(S.moon,i+1);save();
+   pulse();A.chime(i===2);if(i===1)A.play("gong",.51);
+   const count=S.stamps.reduce((a,b)=>a+b,0);
+   if(!first){reward(count===9?"九灯长明":"再燃一盏灯","已获得灯印 "+count+" / 9。"+(count===9?"你听见山谷里所有的回声汇成一声清亮的钟鸣。":"再去其他乐器旁试试更难的乐段吧。"));return}
+   const stories=[
+    ["山风回来了","三枚风铃同时摇动。雾里传来一声鼓响，有人在等你回应。沿着北面的云桥，穿过石门去悬鼓台。"],
+    ["雾中来信","鼓声荡开山雾。桥那端，一只纸鹤落在琴上。它衔着一根金线，与你斗篷上的针脚一模一样。沿云桥前往照月寺。"],
+    ["月照归途","三盏灯亮了。一个熟悉的声音从琴腹里传来。<br>「我把回家的路藏在海潮里了。」<br>你收起纸鹤。远处的海面，正亮起第四盏灯。<br><small>雾海听灯完成　·　重访三件乐器可挑战夜游和无双难度</small>"]
+   ];
+   const tell=()=>reward(...stories[i],i===2?"留在山寺":"循声前行");
+   if(i===2)showBell(10,tell);else tell();
+ }
  function interact(){
   if(!active||dialog)return;
   const k=nearest;if(k<0){listen();notice("靠近声源，再按「共鸣」",2);return}
   pulse();guide=-1;
+  if(k>=8){
+   const i=k-8;
+   if(i>S.moon){notice("先去"+lands[S.moon+5].name+"点亮引路灯");return}
+   mistTrial({i,S,A,open,close,btn,clear:clearTimers,after:(ms,f)=>playback.push(setTimeout(f,ms)),finish:finishMist});return;
+  }
   if(k===0){
    A.chime(true);
    if(S.wind){fx.struck=clock;fx.bell=0;notice("钟声沿云桥传向引星庭");return}
@@ -328,29 +374,30 @@
  // Map is projected from world coordinates, so its breadcrumb, direction and gate state stay in sync.
  function chart(){
   let selection=guide<0?(islandFor[goal()]??floor.id):guide;
-  const xy=(x,z)=>[200+x*4,210+z*3.82];
-  open("mapview","天 空 城 堡　·　浮 岛 图",""+pending(),
+  const xy=(x,z)=>night()?[200+(x-512)*4,218+z*3.16]:[200+x*4,210+z*3.82];
+  open("mapview",night()?"雾 海 听 灯　·　山 寺 图":"天 空 城 堡　·　浮 岛 图",""+pending(),
    `<svg class="chart" viewBox="0 0 400 356" role="img" aria-label="五座浮岛和你的位置">
    <g fill="none" stroke="#ddb577" opacity=".23"><circle cx="200" cy="187" r="152"/><circle cx="200" cy="187" r="155"/><path d="M10 187h380M200 7v334"/></g>
    <text x="356" y="37">北</text><path d="m356 9 -5 13 5-3 5 3z" fill="#f6cb75"/>
-   ${SkyWorld.links.map(({a,b})=>`<path d="M${xy(lands[a].x,lands[a].z)} L${xy(lands[b].x,lands[b].z)}" stroke="#ffd595" stroke-width="6" stroke-dasharray="2 3"/>`).join("")}
-   ${lands.map(({x,z,name,r},i)=>`<g class="isle ${S.visited.includes(i)?"seen":""}" data-i="${i}" tabindex="0" role="button" aria-label="${name}" transform="translate(${xy(x,z)})">
-     <circle r="${r*3.02}"/><circle r="${r*3.02-4}" fill="none"/><text y="4">${["♬","✥","❀","♢","♜"][i]}</text>
+   ${SkyWorld.links.filter(b=>(b.a>=5)===night()).map(({a,b})=>`<path d="M${xy(lands[a].x,lands[a].z)} L${xy(lands[b].x,lands[b].z)}" stroke="#ffd595" stroke-width="6" stroke-dasharray="2 3"/>`).join("")}
+   ${lands.map(({x,z,name,r},i)=>(i>=5)!==night()?"":`<g class="isle ${S.visited.includes(i)?"seen":""}" data-i="${i}" tabindex="0" role="button" aria-label="${name}" transform="translate(${xy(x,z)})">
+     <circle r="${r*3.02}"/><circle r="${r*3.02-4}" fill="none"/><text y="4">${["♬","✥","❀","♢","♜","♬","◉","☾"][i]}</text>
      <text class="label" y="${r*3.02+16}">${name}</text></g>`).join("")}
-   ${shards.map(([x,z],i)=>S.got.includes(i)?"":`<g transform="translate(${xy(x,z)})"><path fill="#ffde82" d="M0 -5 3 0 0 5 -3 0z"/></g>`).join("")}
+   ${shards.map(([x,z],i)=>(i>=9)!==night()||S.got.includes(i)?"":`<g transform="translate(${xy(x,z)})"><path fill="#ffde82" d="M0 -5 3 0 0 5 -3 0z"/></g>`).join("")}
    <path transform="translate(${xy(p.x,p.z)}) rotate(${-yaw*180/Math.PI})" d="M0 -11 8 8 0 5 -8 8z" fill="#fff" stroke="#0b687d" stroke-width="1.6" pointer-events="none"/></svg>
-   <div id="destination"></div><div class="options">${btn("track","指引路线")}${btn("travel","传送","gilt")}</div>`);
+   <div id="destination"></div><div class="options">${btn("cross",night()?"☀ 天空城堡":"☾ 雾海听灯")}${btn("track","指引路线")}${btn("travel","传送","gilt")}</div>`);
+  $("#cross").onclick=cross;
   function select(i){
    selection=i;const visited=S.visited.includes(i);
-   $$(".isle").forEach((node,j)=>node.classList.toggle("selected",i===j));
-   $("#destination").textContent=lands[i].name+"　·　"+(visited?"传送已解锁":"到访后可传送");
+   $$(".isle").forEach((node,j)=>node.classList.toggle("selected",i===Number(node.dataset.i)));
+   $("#destination").textContent=lands[i].name+(night()?"　·　灯印 "+S.stamps[i-5]+" / 3":"")+"　·　"+(visited?"传送已解锁":"到访后可传送");
    $("#travel").disabled=!visited;
   }
-  $$(".isle").forEach((node,i)=>{node.onclick=()=>select(i);node.onkeydown=e=>{if(e.key==="Enter")select(i)}});
+  $$(".isle").forEach(node=>{const i=Number(node.dataset.i);node.onclick=()=>select(i);node.onkeydown=e=>{if(e.key==="Enter")select(i)}});
   $("#track").onclick=()=>{close();guide=selection;tip("已标记　·　"+lands[guide].name)};
   $("#travel").onclick=()=>{
    if(!S.visited.includes(selection))return;
-   const [x,z]=[[1.13,25],[0,-4],[-26,-4],[26,-3],[0,-22.6]][selection];
+   const [x,z]=spawns[selection];
    close();setPos(x,z,selection===3?Math.PI:0);pulse();A.play("warp",.58);save();notice("✧　"+lands[selection].name);
   };
   select(selection);
@@ -361,19 +408,21 @@
    save();
    open("optionsPanel","旅 途 中　·　"+lands[floor.id].name,"稍作歇息",
     `<p>${coarse?"左手摇杆移动，推到底奔跑。右手拖动画面转向。":"WASD 移动，Shift 奔跑，拖动视角，空格跳跃。<br>Q 聆听　E 共鸣　M 地图　R 回正镜头"}<br>靠近声源共鸣，聆听指引方位。点击左上角任务查看地图。</p>
+    <label>画质<select id="quality">${["流畅","均衡","精致 · 阴影增强"].map((s,i)=>`<option value="${i}" ${settings.quality===i?"selected":""}>${s}</option>`).join("")}</select></label>
     <label>总音量<input type="range" min="0" max="1" step=".01" value="${settings.mute?0:settings.volume}" id="vol"></label>
     <label>原声配乐<input id="music" type="checkbox" ${settings.music?"checked":""}></label>
     <div class="options">${btn("home","回到标题")}${btn("center","回正镜头")}${btn("continue","继续","gilt")}</div>
-    <button id="reset">从头开始序章</button>`);
+    <button id="reset">重置两章进度</button>`);
+   $("#quality").onchange=e=>{settings.quality=+e.target.value;W.resize(settings.quality);soundSettings();W.update(clock,fx,.016)};
    $("#vol").oninput=e=>{settings.mute=false;settings.volume=Number(e.target.value);soundSettings()};
    $("#music").onchange=e=>{settings.music=e.target.checked;soundSettings()};
    $("#home").onclick=()=>{
-    close();active=false;A.stop();title();$("#playfield").hidden=true;$("#cover").hidden=false;
+    close();active=false;cancelAnimationFrame(frameId);A.stop();title();$("#playfield").hidden=true;$("#cover").hidden=false;
    };
    $("#center").onclick=()=>{yaw=H.root.rotation.y;pitch=.093;close()};
    $("#continue").onclick=close;
    $("#reset").onclick=()=>{
-    open("confirm","重 新 出 发","要清除这次旅程吗？","<p>序章进度和音羽收集将从头开始。</p><div class='options'>"+btn("no","保留进度")+btn("yes","重新开始","gilt")+"</div>");
+    open("confirm","重 新 出 发","要清除这次旅程吗？","<p>天空城堡、雾海听灯、灯印和音羽进度都将从头开始。</p><div class='options'>"+btn("no","保留进度")+btn("yes","重新开始","gilt")+"</div>");
     $("#no").onclick=pause;$("#yes").onclick=()=>{S=fresh();close();setPos(S.x,S.z,0);save();pulse();welcome()};
    };
  }
@@ -386,17 +435,18 @@
   try{
    if(!started){
     W=SkyWorld.create($("#world"),low);H=makeTraveler(W);p=H.root.position;
-    fx={pulse:-50,center:new THREE.Vector3()};started=true;setPos(S.x,S.z,yaw);
+    fx={pulse:-50,center:new THREE.Vector3()};started=true;setPos(S.x,S.z,yaw,startOther);
    }
    A.resume();active=true;$("#cover").hidden=true;$("#playfield").hidden=false;
-   W.resize();if(!S.started)welcome();else notice("✦　"+lands[floor.id].name);
+   W.resize(settings.quality);if(startOther)cross();else if(!S.started)welcome();else notice("✦　"+lands[floor.id].name);
    last=performance.now();draw(last);save();
   }catch(e){
    console.error(e);active=false;A?.stop();$("#playfield").hidden=true;$("#cover").hidden=false;
    $("#status").textContent="无法启动 3D 场景，请开启硬件加速或更新浏览器和 Android 系统 WebView。";
-  }finally{$("#play").disabled=false}
+  }finally{$("#play").disabled=false;$("#mist").disabled=false}
  }
- $("#play").onclick=()=>{
+ $("#mist").onclick=$("#play").onclick=e=>{
+   startOther=e.currentTarget.id==="mist";$("#mist").disabled=true;
    $("#status").textContent="云海正在展开…";$("#play").disabled=true;
    A=A||makeSoundscape(settings);A.resume();requestAnimationFrame(()=>requestAnimationFrame(launch));
  };
@@ -416,7 +466,7 @@
   if(dialog){
    if(dialog==="mapview"&&e.code==="KeyM")close();
    else if(dialog==="shot"&&e.code==="Space")finishShot();
-   else if(dialog==="melody"&&/^Digit[1-4]$/.test(e.code)&&!e.repeat)$$(".pad")[Number(e.key)-1]?.click();
+   else if(dialog==="melody"&&/^Digit[1-5]$/.test(e.code)&&!e.repeat)$$(".pad")[Number(e.key)-1]?.click();
    return;
   }
   keys[e.code]=true;if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();if(e.repeat)return;

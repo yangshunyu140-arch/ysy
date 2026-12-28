@@ -119,3 +119,30 @@ h1{font-size:clamp(56px,6.4vw,114px);line-height:1.23;letter-spacing:.07em;color
 #playfield.cutscene>:not(#world):not(#skipScene){visibility:hidden}
 #playfield.cutscene:after{content:"";position:absolute;inset:0;border-block:6vh solid #041421;pointer-events:none}
 #skipScene{position:absolute;bottom:max(5px,2vh);right:var(--right);z-index:4;color:#fff2c9;letter-spacing:2px;font-size:13px;padding:11px 10px 4px 20px}
+#mist{background:linear-gradient(130deg,#132b4bde,#1c5362dc);color:#b7f3ee;border-color:#9be6d6bc;letter-spacing:.08em}
+#quality{font:inherit;background:#0e2b40;color:#ffe2aa;padding:7px 13px;border:1px solid #ebc48660;border-radius:12px}
+.mist-slots{gap:6px}.mist-slots b{font-size:13px}.mist-slots .empty{border-style:dashed;opacity:.52}
+.mist-slots .sounding{background:#ffd381;color:#0c3041;box-shadow:0 0 14px #facc6e}
+.mist-pads .pad{border-radius:50% 50% 10px 10px / 20px 20px 10px 10px;min-width:0}
+#panel.mapview .options button{padding-inline:14px}
+@media(max-width:940px){.entrybuttons{max-width:374px}.entrybuttons #apk{flex-basis:100%;min-height:auto;max-width:max-content;padding:7px 14px;font-size:12px}}
+@media(orientation:portrait){
+ .opening{width:100%;padding:0 12px;margin-bottom:max(52px,8vh)}
+ .entrybuttons{margin-inline:auto;max-width:430px}
+ .entrybuttons #apk{flex-basis:100%;width:100%;padding:4px 10px;min-height:32px;max-width:none;background:transparent;border:0;font-size:13px}
+ #cover{background-size:cover,cover,auto 62%,auto}
+ #status{margin-top:5px}
+}
+@media(max-width:555px){.mist-slots{gap:3px}.mist-slots b{flex:1;max-width:28px;height:27px;line-height:25px;font-size:12px}
+ #panel.mapview .options button{padding:7px 10px;font-size:12px}
+ .entrybuttons .gilt,.entrybuttons .ghost{padding:10px 14px}
+ .opening h2{font-size:14px;letter-spacing:.14em}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .entrybuttons{max-width:none;gap:7px}
+ .entrybuttons #apk{flex-basis:auto;min-height:40px}
+ .opening h2+p{margin-bottom:7px}.opening h1{font-size:37px}
+ #panel.mapview .options{gap:6px}#panel.mapview .options button{min-height:37px;padding:7px 9px}
+ #panel.mapview #cross{order:3;flex-basis:76%}
+}
+@media(max-height:640px) and (orientation:portrait){.opening h2+p{display:none}.opening h1{font-size:38px}.entrybuttons #apk{min-height:24px}#cover{background-size:cover,cover,auto 69%,auto}}

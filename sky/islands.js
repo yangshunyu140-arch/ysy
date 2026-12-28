@@ -5,26 +5,32 @@ window.SkyWorld=(()=>{
  const lands=[
   {x:0,z:21,y:0,r:12,name:"风起台"},{x:0,z:-5,y:1.65,r:11,name:"引星庭"},
   {x:-26,z:-5,y:3.1,r:10,name:"落樱花庭"},{x:26,z:-5,y:3.1,r:10,name:"回音水廊"},
-  {x:0,z:-35,y:4.9,r:15.2,name:"天穹城堡"}
+  {x:0,z:-35,y:4.9,r:15.2,name:"天穹城堡"},
+  {x:512,z:21,y:3,r:12,name:"听风渡"},{x:512,z:-11,y:5.65,r:12,name:"悬鼓台"},{x:512,z:-47,y:10.2,r:16,name:"照月寺"}
  ];
- const links=[[0,1],[1,2],[1,3],[1,4]].map(([a,b])=>{
+ const links=[[0,1],[1,2],[1,3],[1,4],[5,6],[6,7]].map(([a,b])=>{
   const p=lands[a],q=lands[b],len=Math.hypot(q.x-p.x,q.z-p.z),x=(q.x-p.x)/len,z=(q.z-p.z)/len;
   return {x:p.x+x*(p.r-1),z:p.z+z*(p.r-1),dx:x,dz:z,length:len-p.r-q.r+2,y:p.y,rise:q.y-p.y,a,b};
  });
  const markers=[
    [0,19,"风起钟"],[-26,-7.5,"花之琴"],[26,.5,"听潮台"],[0,-24.7,"天穹门"],[0,-36,"星穹大钟"],
-   [21.5,-9,"西侧水晶"],[26,-11.5,"北侧水晶"],[30.5,-9,"东侧水晶"]
+   [21.5,-9,"西侧水晶"],[26,-11.5,"北侧水晶"],[30.5,-9,"东侧水晶"],
+   [512,18,"三方风铃"],[512,-12,"悬岩大鼓"],[512,-49,"归月古琴"]
  ];
- const shards=[[0,25],[0,22],[7.6,17],[-6,-5.5],[-32,-3],[-22,-11],[32,-2],[22,-10],[6,-38]];
+ const shards=[[0,25],[0,22],[7.6,17],[-6,-5.5],[-32,-3],[-22,-11],[32,-2],[22,-10],[6,-38],[517.4,22],[504,17],[506,-7],[518,-15],[502,-45],[521,-52]];
  function surface(x,z){
   for(const b of links){
    const dx=x-b.x,dz=z-b.z,d=dx*b.dx+dz*b.dz,l=dx*b.dz-dz*b.dx;
    if(Math.abs(l)<2.13&&d>=0&&d<=b.length)
-     return {y:b.y+b.rise*d/b.length,id:d<b.length/2?b.a:b.b,stone:true};
+     return {y:b.y+b.rise*d/b.length,id:d<b.length/2?b.a:b.b,stone:true,top:.066};
   }
   for(let id=0;id<lands.length;id++){
     const p=lands[id],dx=Math.abs(x-p.x),dz=Math.abs(z-p.z);
-    if(Math.hypot(dx,dz)<p.r-.19)return {id,y:p.y,stone:dx<2.12||id>=1&&id<=3&&dz<2.1||Math.hypot(dx,dz)<3.55};
+    if(Math.hypot(dx,dz)<p.r-.19){
+      const walk=([0,1,4,5,6,7].includes(id)&&dx<1.83)||(id>=1&&id<=3&&dz<1.85);
+      const court=Math.hypot(dx,dz)<3.56;
+      return {id,y:p.y,stone:walk||court,top:court?.10:walk?.03:0};
+    }
   }
   return null;
  }
@@ -52,11 +58,12 @@ window.SkyWorld=(()=>{
   }
   const lit=(p={})=>new T.MeshLambertMaterial(p),flat=p=>new T.MeshBasicMaterial(p);
   const mats={plain:lit(),tile:lit({map:tex("paving",2.8),emissive:0x867359}),lawn:lit({map:tex("grass",5),emissive:0x3c5f2b}),rock:lit({map:tex("stone",1.55)}),raw:lit({map:tex("plaster",1.4),emissive:0x665749}),shine:flat({}),leaf:lit({side:T.DoubleSide}),water:flat({transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide})};
+  const garden=SkyArt.surfaces({mats,tex,low});
   const geometries=new Map(),groups={},obstacles=[];
   let moving=null;const bells=[];
   const m=new T.Object3D(),white=0xfff1d5,sand=0xd7b881,gold=0xf8b959,blue=0x156380,ink=0x213e59;
   function batch(kind,x,y,z,w,h,l,color,mat="plain",rx=0,ry=0,rz=0){
-   const key=kind+"-"+mat+(moving?("-"+moving.id):"");
+   const key=kind+"-"+mat+(x>280?"-moon":"-sun")+(moving?("-"+moving.id):"");
    if(!groups[key])groups[key]={kind,mat,parent:moving||scene,items:[]};
    m.position.set(x,y,z);if(moving)m.position.sub(moving.position);m.scale.set(w,h,l);
    if(rx?.isQuaternion)m.quaternion.copy(rx);else m.rotation.set(rx,ry,rz,"YXZ");
@@ -85,28 +92,35 @@ window.SkyWorld=(()=>{
     if(!geometries.has(kind))geometries.set(kind,geo[kind]());
     const b=new T.InstancedMesh(geometries.get(kind),mats[mat],items.length);
     items.forEach(([matrix,c],i)=>{b.setMatrixAt(i,matrix);b.setColorAt(i,new T.Color(c))});
-    b.receiveShadow=mat!=="water";b.castShadow=!["shine","water","leaf","lawn","tile"].includes(mat);
-    b.frustumCulled=false;parent.add(b);
+    b.receiveShadow=mat!=="water";b.castShadow=!["shine","water","leaf","lawn","tile","court","fire","shade","arbor","bloom","pine","wild","paper","lily"].includes(mat);
+    b.computeBoundingSphere();parent.add(b);
    }
   }
   function shade(x,y,z,r){
-    cy(x,y+.034,z,r,.007,0x536843,"pillar");
+    batch("plane",x+.2*r,y+.033,z-.18*r,r*2.95,r*2.67,1,0x142433,"shade",-pi/2);
   }
   function tree(x,y,z,h,pink=true,solid=true){
    if(solid){obstacles.push([x,z,h*.072]);shade(x,y,z,h*.33)}
-   const trunk=0x634542,b=V(x+.07*h,y+.56*h,z);
-   beam(V(x,y,z),b,.062*h,trunk,"cap");
-   const shades=pink?[0xf49eac,0xffc1c9,0xffdbd9,0xe18496,0xffbdc2]:[0x517359,0x92a946,0xb3c856,0x819d4d,0xbecf72];
+   const trunk=0xfce4d7,b=V(x+.07*h,y+.56*h,z);
+   beam(V(x,y,z),b,.062*h,trunk,"cap","bark");
+   const treeRng=SkyArt.rng((Math.abs(3421*x+z*106)|0)+123);
    for(let i=0;i<6;i++){
     const a=i*2.399,r=i===0?.06:.23+rnd()*.16;
     const t=V(x+h*r*Math.cos(a),y+h*(i?.65+rnd()*.3:1.03),z+h*r*Math.sin(a));
     const j=b.clone().lerp(t,.55);j.y-=h*.105;
-    beam(b.clone().add(V(0,-h*.12,0)),j,.033*h,trunk);
-    beam(j,t,.024*h,trunk,"cap");
-    batch("block",t.x,t.y,t.z,h*.216,h*.153,h*.198,shades[i%5],"plain",.1,a,.24);
-    for(let k=0;k<(low?5:10);k++){
-      const q=rnd()*tau,l=h*(.1+rnd()*.14),rr=h*(.064+rnd()*.077);
-      batch("bud",t.x+l*Math.cos(q),t.y+(rnd()-.39)*h*.22,t.z+l*Math.sin(q),rr,rr*.86,rr,shades[Math.floor(rnd()*5)],"plain",q,a,q);
+    beam(b.clone().add(V(0,-h*.12,0)),j,.033*h,trunk,"cap","bark");
+    beam(j,t,.024*h,trunk,"cap","bark");
+    const rr=treeRng;
+    for(let k=0;k<(solid?(low?5:8):3);k++){
+     const q=2.4*k+a,m=h*(.065+rr()*.118);
+     const v=t.clone().add(V(m*Math.cos(q),h*(rr()-.51)*.227,m*Math.sin(q)));
+     if(k%2===0&&solid)beam(j.clone().lerp(t,.33),v,.009*h,trunk,"cap","bark");
+     const size=h*(.3+.23*rr()),color=v.y>t.y?0xfffef5:0xe0becb;
+     batch("plane",v.x,v.y,v.z,size,size*.694,1,color,pink?"bloom":"pine",-.3-rr()*.75,.78*k+a,(rr()-.5)*.67);
+    }
+    if(solid&&i%2===0){
+     const j2=V(x+h*.08,y+.22*h,z),base=V(x+h*.21*Math.cos(a),y-.05,z+h*.21*Math.sin(a));
+     beam(base,j2,.04*h,trunk,"rod","bark");
     }
    }
   }
@@ -162,30 +176,32 @@ window.SkyWorld=(()=>{
       const xx=x+Math.cos(a)*r*v,zz=z+Math.sin(a)*r*v;
       batch("block",xx,y-l*1.4,zz,l*.8,l*1.27,l,0x9a998c,"rock",rnd()*.4,a,.28);
       batch("cone",xx,y-l*2.6,zz,l*.68,l*3.2,l*.78,0x8e8883,"rock",pi-.17,a);
-      if(near)batch("block",x+Math.cos(a)*(r-.14),y-.24,z+Math.sin(a)*(r-.14),.71,.48,.77,0x95a251,"plain",0,a,.3);
+      if(near&&Math.abs(Math.cos(a)*r)>3.5)batch("block",x+Math.cos(a)*(r-.14),y-.24,z+Math.sin(a)*(r-.14),.71,.48,.77,0x95a251,"plain",0,a,.3);
     }
   }
   for(const [i,p] of lands.entries()){
     const {x,y,z,r}=p;island(x,y,z,r,true);
     if(i!==2)falls(x+r*.65,y-.24,z+r*.8,1.65);
     const path=(w,l,py=0)=>box(x,y-.028+py,z,w,.109,l,0xeddfbe,0,"tile");
-    if([0,1,4].includes(i))path(3.66,r*2-.35);
+    if([0,1,4,5,6,7].includes(i))path(3.66,r*2-.35);
     if([1,2,3].includes(i))path(r*2-.35,3.69,.003);
-    cy(x,y+.026,z,3.66,.07,0xd7bc83,"drum");cy(x,y+.071,z,3.48,.05,0xe8ddc3,"drum","tile");
+    cy(x,y+.026,z,3.66,.07,0xd7bc83,"drum");cy(x,y+.071,z,3.48,.05,0xf4ecdc,"drum","court");
     for(const size of [1.55,2.85,3.4])ring(x,y+.103,z,size,gold);
     for(let j=0;j<16;j++){let a=tau*j/16;box(x+Math.sin(a)*2.23,y+.109,z+Math.cos(a)*2.23,.135,.018,.77,sand,a)}
     for(let j=0;j<(low?126:298);j++){
       const a=rnd()*tau,l=(.31+.69*Math.sqrt(rnd()))*r,dx=Math.sin(a)*l,dz=Math.cos(a)*l;
       if(Math.abs(dx)<2.28||i!==0&&Math.abs(dz)<2.28)continue;
-      if(j%4===0)batch("block",x+dx,y+.14,z+dz,.42,.37,.44,0x89aa49,"plain",a,.1,.2);
-      for(let k=0;k<4;k++){
+      if(j%3!==1)batch("plane",x+dx,y+.19,z+dz,1.54,.61+rnd()*.44,1,0xe4f4dd,"arbor",-.08,a,0);
+      if(j%5===0)for(const rot of [a,a+1.571])
+       batch("plane",x+dx,y+.27,z+dz,1.14,.87,1,0xc1ea8b,"pine",-.35,rot,.1);
+      for(let k=0;k<2;k++){
        const h=.18+rnd()*.37,sx=dx+rnd()*.52,sz=dz+rnd()*.47;
-       batch("cone",x+sx,y+h*.4,z+sz,.057,h,.063,k%2?0xbad757:0x759846,"leaf",rnd()-.5,a,rnd()-.5);
-       if(k===0||j%6===2)batch("bud",x+sx,y+h*.84,z+sz,.086,.095,.085,[0xffe69e,0xfff1e4,0xff8c98,0xe6bcff][j%4],"plain",0,a);
+       const tilt=(rnd()-.5)*.42,spin=a+rnd();
+       if(k===0||j%6===2)batch("plane",x+sx,y+h*.56,z+sz,h*1.7,h*1.39,1,[0xffedea,0xfff6ff,0xfebdaa,0xecdbff][j%4],"wild",tilt,spin);
       }
     }
   }
-  for(const [x,z,h,pink] of [[-7,23,6.8],[-5.9,14,5.3,false],[7.1,25,6.35],[8.7,19,5.8],[-7,1,5.2],[-5,-12,5.6,false],[7.1,-11,5.9],[6.5,1,5.7,false],[-32,-8,7.7],[-20,-8,6.2],[-28,1,5.85],[-22,1,6.7],[21.5,-1,5,false],[31,-1,6.9],[25,-13,5,false],[-8,-35,6],[8,-35,6]]){
+  for(const [x,z,h,pink] of [[-7,23,6.8],[-5.9,14,5.3,false],[7.1,25,6.35],[8.7,19,5.8],[-7,1,5.2],[-5,-12,5.6,false],[7.1,-11,5.9],[6.5,1,5.7,false],[-32,-8,7.7],[-20,-8,6.2],[-28,1,5.85],[-22,1,6.7],[21.5,-1,5,false],[31,-1,6.9],[25,-13,5,false],[-8,-35,6],[8,-35,6],[504,26,8],[520,23,7],[505,14,6,false],[519,15,8],[504,-8,7,false],[521,-8,9],[505,-16,6],[520,-17,7,false],[503,-41,9],[521,-42,8],[501,-52,6],[524,-47,9,false]]){
     const p=surface(x,z);if(p)tree(x,p.y,z,h,pink);
   }
   for(let i=0;i<links.length;i++){
@@ -259,7 +275,7 @@ window.SkyWorld=(()=>{
   const crystals=[];
   markers.forEach(([x,z],j)=>{
     const y=surface(x,z).y;
-    if(j===3)return;
+    if(j===3||j>=8)return;
     const wide=j<5?1.09:.67;
     cy(x,y+.18,z,wide,.2,sand,"cap");cy(x,y+.32,z,wide*.85,.14,white,"cap");
     ring(x,y+.417,z,wide*.78,gold);
@@ -291,6 +307,7 @@ window.SkyWorld=(()=>{
       g.position.set(x,y+1.325,z);scene.add(g);crystals.push({g,y:g.position.y});
     }
   });
+  const realm=makeRealm({T,scene,sky,sun,rim,renderer,low,garden,mats,geo,lands,markers,obstacles,batch,box,cy,beam,ring,flare,V,load,surface});
   build();
   const gate=new T.Group();gate.position.set(0,4.9,-26.32);scene.add(gate);
   for(const j of [-1,1]){
@@ -361,6 +378,7 @@ window.SkyWorld=(()=>{
   }
   let openness=0;
   function update(t,state,dt){
+    garden.time.value=t;realm.update(t,camera,state,dt);
     ringEffect(t,state);
     openness+=(Number(state.open)-openness)*Math.min(1,dt*4);
     gate.children.forEach((g,i)=>g.rotation.y=(i?1:-1)*1.48*openness);
@@ -383,12 +401,22 @@ window.SkyWorld=(()=>{
     pollen.position.set(Math.sin(t*.21)*3,Math.cos(t*.34)*1.25,Math.sin(t*.54));
     sky.position.copy(camera.position);renderer.render(scene,camera);
   }
-  function resize(){
+  let quality=1;
+  function resize(setting){
+    if([0,1,2].includes(setting))quality=setting;
     const w=innerWidth,h=innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,low?1.42:1.55,Math.sqrt((low?865000:1900000)/w/h)));
+    const cap=[450000,low?865000:1900000,low?1610000:3200000][quality];
+    renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,quality===2?1.3:1),[1,low?1.42:1.55,2][quality],Math.sqrt(cap/w/h)));
+    const shadow=quality===2||quality===1&&!low;
+    if(shadow&&!sun.castShadow){
+      sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+      sun.shadow.normalBias=.028;sun.shadow.bias=-.00036;Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:.1,far:140});sun.shadow.camera.updateProjectionMatrix();
+      renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
+    }
+    renderer.shadowMap.enabled=shadow;renderer.shadowMap.needsUpdate=true;
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?68:56;camera.updateProjectionMatrix();
   }
-  resize();return {scene,camera,update,resize,renderer,obstacles,flare};
+  resize();return {scene,camera,update,resize,renderer,obstacles,flare,realm};
  }
  return {create,lands,links,markers,shards,surface,url};
 })();

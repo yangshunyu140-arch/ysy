@@ -3,7 +3,7 @@
 window.makeSoundscape=function(settings){
  const C=window.AudioContext||window.webkitAudioContext,ctx=C?new C():null;
  const buffers={},beds={},sources=new Set(),scale=[293.665,369.994,440,587.33];
- let mix,score,ambience,sfx,duck=false,birdAt=3,scintAt=1;
+ let mix,score,ambience,sfx,regionScore="",scoreTicket=0,duck=false,birdAt=3,scintAt=1;
  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
  function gain(to,v){
    const g=ctx.createGain();g.gain.value=v;g.connect(to);return g;
@@ -18,20 +18,50 @@ window.makeSoundscape=function(settings){
   if(!ctx.createStereoPanner)return to;
   const p=ctx.createStereoPanner();p.pan.value=clamp(v,-1,1);p.connect(to);return p;
  }
+ const isScore=key=>key==="arrival"||key==="mist";
  function play(key,v=1,stereo=0,loop=false){
   if(!ctx||!buffers[key])return;
   const node=ctx.createBufferSource();node.buffer=buffers[key];node.loop=loop;
-  const g=gain(loop?(key==="arrival"?score:ambience):sfx,v);
+  const g=gain(loop?(isScore(key)?score:ambience):sfx,v);
   const p=pan(g,stereo);node.connect(p);node.start();
-  if(loop)beds[key]={g,p};else node.onended=()=>{node.disconnect();p.disconnect();g.disconnect()};
+  if(loop)beds[key]={g,p,node};else node.onended=()=>{node.disconnect();p.disconnect();g.disconnect()};
  }
- async function load(key){
-  const path=key==="arrival"?"arrival.mp3":"../media/world/"+key+".mp3";
+ async function load(key,ticket){
+  const path=isScore(key)?key+".mp3":"../media/world/"+key+".mp3";
   try{
    const res=await fetch(SkyWorld.url(path));
-   buffers[key]=await ctx.decodeAudioData(await res.arrayBuffer());
-   if(["arrival","brook","breeze"].includes(key))play(key,key==="arrival"?1:key==="breeze"?.42:0,0,true);
+   const data=await ctx.decodeAudioData(await res.arrayBuffer());
+   if(isScore(key)&&ticket!==scoreTicket)return;
+   buffers[key]=data;
+   if(isScore(key)){
+    play(key,0,0,true);beds[key].g.gain.setTargetAtTime(1,ctx.currentTime,.48);
+   }else if(["brook","breeze"].includes(key))play(key,key==="breeze"?.42:0,0,true);
   }catch{console.warn("未能载入音层",key)}
+ }
+ function region(night){
+  const name=night?"mist":"arrival";
+  if(!ctx||regionScore===name)return;
+  const previous=beds[regionScore];
+  if(previous){
+    previous.g.gain.setTargetAtTime(0,ctx.currentTime,.2);previous.node.stop(ctx.currentTime+1.44);
+    previous.node.onended=()=>{previous.node.disconnect();previous.g.disconnect();previous.p.disconnect()};
+    delete beds[regionScore];delete buffers[regionScore];
+  }
+  regionScore=name;load(name,++scoreTicket);
+ }
+ function strike(key,delay=0,drum=false){
+  if(!ctx)return;
+  const at=ctx.currentTime+delay,base=drum?[82,189][key]:[196,220,246.9417,293.665,329.628][key];
+  const partials=drum?[[1,.38,.74],[1.53,.18,.29],[2.26,.09,.24],[5.82,.11,.08],[9.74,.08,.05]]:
+    [[1,.21,2.16],[2,.125,1.1],[3.005,.09,.75],[4.04,.05,.38],[5.04,.056,.21],[7.007,.034,.09]];
+  for(const [multiple,v,decay] of partials){
+   const o=ctx.createOscillator(),a=gain(sfx,0);
+   o.frequency.setValueAtTime(base*multiple*(drum?1.68:1.011),at);
+   o.frequency.exponentialRampToValueAtTime(base*multiple,at+(drum?.061:.047));
+   a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(v,at+.005);a.gain.exponentialRampToValueAtTime(.00001,at+decay);
+   o.connect(a);sources.add(o);o.onended=()=>{sources.delete(o);a.disconnect();o.disconnect()};
+   o.start(at);o.stop(at+decay+.015);
+  }
  }
  function tone(note,delay=0,stereo=0,volume=.84,duration=1.66){
   if(!ctx)return;
@@ -51,7 +81,7 @@ window.makeSoundscape=function(settings){
    const limiter=ctx.createDynamicsCompressor();limiter.connect(ctx.destination);mix=gain(limiter,0);
    score=gain(mix,0);sfx=gain(mix,.85);ambience=gain(mix,0);
    ctx.resume().catch(()=>{});apply();
-   ["breeze","bird","bell","chime","crystal","warp","floor-grass-0","floor-grass-1","floor-stone-0","floor-stone-1","brook","arrival"].forEach(load);
+   ["breeze","bird","bell","chime","crystal","warp","floor-grass-0","floor-grass-1","floor-stone-0","floor-stone-1","brook","gong"].forEach(load);
  }
  function relative(x,z,p,yaw){
    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);
@@ -59,13 +89,13 @@ window.makeSoundscape=function(settings){
  }
  function update(t,p,yaw,hunt){
    if(!ctx)return;
-   const water=relative(26,-8,p,yaw);
+   const water=p.x>260?relative(519,-18,p,yaw):relative(26,-8,p,yaw);
    if(beds.brook){
     const {g,p:node}=beds.brook;
     g.gain.setTargetAtTime(.64/(1+(water.d/9)**2),ctx.currentTime,.1);
     node.pan?.setTargetAtTime(water.pan*.9,ctx.currentTime,.08);
    }
-   if(t>=birdAt){birdAt=t+9+Math.random()*11;play("bird",.145,relative(-8,0,p,yaw).pan)}
+   if(p.x<260&&t>=birdAt){birdAt=t+9+Math.random()*11;play("bird",.145,relative(-8,0,p,yaw).pan)}
    if(hunt&&t>=scintAt){
     scintAt=t+3.65;
     for(let i=0;i<3;i++){
@@ -74,7 +104,7 @@ window.makeSoundscape=function(settings){
     }
    }
  }
- return {tone,play,apply,cancel,update,relative,ok:!!ctx,
+ return {tone,strike,play,region,apply,cancel,update,relative,ok:!!ctx,
    resume:()=>ctx?.resume().catch(()=>{}),stop:()=>ctx?.suspend().catch(()=>{}),
    duck:v=>{duck=v;apply()},
    phrase(notes,interval=.43){notes.forEach((n,i)=>tone(n,.06+i*interval,0,.88,1.38))},
