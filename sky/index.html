@@ -25,7 +25,12 @@
 <main id="app">
 <section id="cover">
  <a class="webOnly return" href="../index.html#arcade">‹　返回音乐游乐场</a>
- <section id="atelier"><canvas id="hero" aria-label="拖动旋转汐音"></canvas>
+ <section id="atelier" aria-label="角色鉴赏">
+  <div id="starmap" aria-hidden="true"><span></span></div>
+  <button id="inspect" type="button" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15"/><path d="m12 5 2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="currentColor" stroke="none"/></svg><span>角色鉴赏</span></button>
+  <div id="bios"><small>天空城堡 · 拾音师</small><h3>汐音</h3><p>潮汐</p></div>
+  <canvas id="hero" aria-label="左右拖动旋转角色"></canvas>
+  <div id="casting"><button id="showAngel" type="button">查看铃羽</button><button id="testWalk" type="button" aria-pressed="false">试跑</button></div>
   <div id="looks"><span>汐音</span><div id="colors"></div><button type="button" id="zoom" title="查看近景">近景</button></div>
  </section>
  <div class="opening">

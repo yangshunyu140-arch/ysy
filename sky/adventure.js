@@ -477,7 +477,7 @@
     <label>原声配乐<input id="music" type="checkbox" ${settings.music?"checked":""}></label>
     <div class="options">${btn("home","回到标题")}${btn("center","回正镜头")}${btn("continue","继续","gilt")}</div>
     <button id="reset">重置三章进度</button>`);
-   $("#quality").onchange=e=>{settings.quality=+e.target.value;W.resize(settings.quality);soundSettings();W.update(clock,fx,.016)};
+   $("#quality").onchange=e=>{settings.quality=+e.target.value;W.resize(settings.quality);H.quality(settings.quality);soundSettings();W.update(clock,fx,.016)};
    $("#vol").oninput=e=>{settings.mute=false;settings.volume=Number(e.target.value);soundSettings()};
    $("#music").onchange=e=>{settings.music=e.target.checked;soundSettings()};
    $("#home").onclick=()=>{
@@ -512,7 +512,7 @@
    }
    if(!S.box)angel.place(p,yaw);
    A.resume();active=true;$("#cover").hidden=true;$("#playfield").hidden=false;
-   W.resize(settings.quality);if(startOther!==-1)cross(startOther);else if(!S.started)welcome();else notice("✦　"+lands[floor.id].name);
+   W.resize(settings.quality);H.quality(settings.quality);if(startOther!==-1)cross(startOther);else if(!S.started)welcome();else notice("✦　"+lands[floor.id].name);
    last=performance.now();draw(last);save();if(joinNow)party.show();
   }catch(e){
    console.error(e);active=false;A?.stop();$("#playfield").hidden=true;$("#cover").hidden=false;

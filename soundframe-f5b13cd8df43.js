@@ -16298,7 +16298,7 @@ window.SoundArcade=(()=>{
       <div class="ag-stories">
       <section class="ag-hero ag-sky" style="--hero:url('${art("sky-cover")}')"><div>
        <span class="ag-kicker">${icon("compass")} 3D 声音冒险　·　1–4 人</span>
-       <h2>云上回声</h2><p>与汐音穿过云上城堡与雾海山寺，<br>跟随鲸鸣点亮新篇「鲸歌归航」。</p>
+       <h2>云上回声</h2><p>为汐音挑选旅装，在城堡遇见铃羽。<br>循着鲸歌，点亮海上的归航灯。</p>
        <a class="ag-btn ag-bright" href="sky/index.html" data-sky>${icon("play")}进入云上回声</a>
        ${soundframeStandalone?"":'<a class="ag-install" href="https://soundframe-studio.yangshunyu140.chatgpt.site/downloads/Echo-Sky.apk" download="Echo-Sky.apk">安卓下载 ↓</a>'}
       </div></section>
